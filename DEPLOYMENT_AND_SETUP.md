@@ -1,0 +1,44 @@
+# QRPrint Deployment, Setup & Verification Guide
+
+## 1. Local Development
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Configure environment variables in `.env` (refer to `.env.example`):
+   - `VITE_GOOGLE_MAPS_API_KEY`: Google Maps JavaScript API key for **Find Nearby Shops**.
+   - `APP_URL`: Public application URL (e.g. `http://localhost:3000` or `https://qrprint.in`).
+   - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`: Required for live Razorpay subscription & order payments.
+   - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`: Optional for transactional email notifications.
+   - `FILE_SIGNING_SECRET`: Random 32+ byte secret for HMAC-signed private file preview/download URLs.
+3. Start the Express + Vite server on port 3000:
+   ```bash
+   npm run dev
+   ```
+
+## 2. Firebase Configuration & Security Rules
+- Client config lives in `firebase-applet-config.json` (project `lifora-53cc3`).
+- Firestore Security Rules are defined in `firestore.rules` and validated with:
+  ```bash
+  npx eslint firestore.rules
+  ```
+- Composite indexes for production queries are defined in `firestore.indexes.json`.
+- Initial Super Admin account: `JeetendraKulkarni1@gmail.com` (automatically synced to `admins/{uid}` on first verified Google Sign-In).
+
+## 3. Production Build & Hosting
+### Build Command
+```bash
+npm run build
+npm start
+```
+(`npm start` runs `NODE_ENV=production tsx server.ts` on `PORT`.)
+
+### GitHub & Vercel (Frontend + API) or Hostinger VPS / Node.js
+- Ensure persistent disk volume or external object storage is mounted at `./storage/uploads/` when running `server.ts` on Hostinger VPS / Cloud Run / Render so private uploaded files and background expiry cleanup work across restarts.
+- Configure HTTPS (`https://qrprint.in`), set `APP_URL=https://qrprint.in`, and whitelist your domain in Firebase Auth Authorized Domains and Google Cloud Console API key HTTP referrer restrictions.
+
+## 4. End-to-End Verification Checklist
+1. **Shop Onboarding**: Sign in with Google at `/register-shop`, register a shop, verify permanent `/shop/:slug` URL & download the A4 PDF QR Poster.
+2. **Guest QR Upload**: Open `/shop/:slug` in an incognito window (no login), upload a multi-page PDF and image, set independent B&W/Color/Duplex settings per file, verify live ₹ estimate, submit guest order, and verify tracking link at `/track/:token`.
+3. **Shop Owner Workflow**: Open `/dashboard`, verify the new order appears, preview the uploaded document via signed URL, confirm/adjust ₹ pricing, mark `PROCESSING` -> `READY_FOR_COLLECTION` -> `COMPLETED`, and confirm expired files purge on disk with an audit entry.
+4. **Super Admin Portal**: Sign in as `JeetendraKulkarni1@gmail.com`, open `/admin`, seed default plans to Firestore, inspect shops/orders/storage audit, and verify `/api/integrations/status`.

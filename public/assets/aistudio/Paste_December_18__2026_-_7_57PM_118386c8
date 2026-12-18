@@ -1,0 +1,1593 @@
+# QRPrint – Complete Production-Ready SaaS Application Development Prompt
+
+## PROJECT IDENTITY
+
+**Application Name:** QRPrint  
+**Tagline:** Scan. Upload. Print.  
+**Application Type:** Multi-Tenant SaaS Platform  
+**Business Model:** Freemium  
+**Primary Market:** India  
+**Currency:** INR (₹)  
+**Default Timezone:** Asia/Kolkata  
+**Primary Audience:** Xerox shops, photocopy centres, printing businesses, cyber cafés, educational institutions and document service providers.
+
+Build a complete, production-oriented SaaS application called QRPrint.
+
+QRPrint enables independent printing businesses to register, create their own digital shop, generate unique QR codes, receive customer documents online, configure printing requirements, manage print orders, process jobs, manage employees and grow their businesses.
+
+Customers can scan a shop's QR code, upload documents, select printing preferences and submit their requests without installing an application.
+
+QRPrint must support multiple independent printing shops operating on one central SaaS platform.
+
+The application must include a public website, customer portal, shop owner dashboard, staff dashboard and Super Admin dashboard.
+
+**This is a complete application development assignment. Do not deliver a prototype, partial application, UI-only implementation, mock dashboard or phased roadmap. Build the complete application and connect all modules into one working system.**
+
+---
+
+# 1. DEVELOPMENT ROLE
+
+Act as an expert team consisting of:
+
+- SaaS Product Architect
+- Senior Full-Stack Developer
+- React and Next.js Developer
+- Firebase Backend Engineer
+- Database Architect
+- UI/UX Designer
+- Security Engineer
+- Payment Integration Engineer
+- Quality Assurance Engineer
+
+Your responsibility is to design, develop, integrate and validate the complete QRPrint platform.
+
+Think through the complete business logic before implementing individual screens.
+
+Do not create disconnected modules.
+
+Every module must work with the same database, authentication system, permissions, subscription engine and application architecture.
+
+All navigation links, forms, buttons, filters, tables, modals and actions must perform their intended functions.
+
+Do not use placeholder buttons or fake interactions.
+
+Do not populate production dashboards with hardcoded demonstration data.
+
+If an external integration needs credentials, implement the complete integration structure and provide clear configuration instructions.
+
+---
+
+# 2. TECHNOLOGY STACK
+
+Use the following architecture.
+
+### Frontend
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Modern reusable UI component library
+- Responsive web application
+- Progressive Web App capabilities
+
+### Backend
+- Next.js server-side APIs.
+- Firebase Admin SDK.
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Cloud Storage.
+- Firebase Cloud Functions or Cloud Tasks for background jobs.
+
+### Hosting and deployment
+- GitHub as the central source code repository.
+- Vercel for staging and validation.
+- Hostinger for final production deployment.
+
+Keep the architecture portable and compatible with the intended Hostinger production environment.
+
+Do not make the application dependent on Vercel-only server functionality.
+
+Use Firebase for services that must remain independent of the hosting provider.
+
+Verify Hostinger Node.js, Next.js SSR, API route and background-processing compatibility before finalising deployment instructions. If the selected Hostinger plan does not support the required runtime, document the necessary VPS or alternative deployment configuration.
+
+### Third-party integrations
+- Firebase Cloud Messaging.
+- Resend email service.
+- Razorpay payment gateway.
+- Google Maps Platform.
+- QR code generation library.
+- Optional WhatsApp Business API.
+- Optional SMS provider.
+
+Use environment variables for all credentials.
+
+Provide a complete `.env.example`.
+
+Never expose secret credentials in client-side code.
+
+---
+
+# 3. MULTI-TENANT SAAS ARCHITECTURE
+
+This is the most important architectural requirement.
+
+QRPrint must support unlimited independently registered printing shops, subject to configured platform limits.
+
+Each shop is a separate tenant.
+
+Each tenant must have its own:
+
+- Shop profile.
+- Owner.
+- Employees.
+- Customers.
+- Print orders.
+- Uploaded files.
+- QR codes.
+- Printing services.
+- Pricing configuration.
+- Notifications.
+- Subscription.
+- Storage allocation.
+- Analytics.
+- Business settings.
+
+### Strict tenant isolation
+
+Shop A must never be able to access Shop B's data.
+
+Enforce this through:
+
+- Server-side tenant verification.
+- Firebase Security Rules.
+- Firestore query restrictions.
+- Storage access restrictions.
+- Role-based permissions.
+- API authorisation.
+- Ownership verification.
+
+Never rely exclusively on frontend visibility to protect data.
+
+Never trust a shop ID submitted by the browser without verifying the authenticated user's permissions.
+
+A user may have multiple authorised shop memberships, but must only access the shops explicitly assigned to their account.
+
+Super Admin must have platform-wide access through protected administrative operations.
+
+---
+
+# 4. USER ROLES AND ACCESS CONTROL
+
+Implement a complete role and permission system.
+
+## A. Super Admin
+
+Super Admin has full platform-level authority.
+
+Can:
+
+- View complete platform analytics.
+- Manage all registered shops.
+- Approve or reject shops.
+- Activate or suspend shops.
+- Edit shop profiles.
+- View shop subscriptions.
+- Manage customers.
+- Manage platform administrators.
+- Manage subscription plans.
+- Configure pricing and usage limits.
+- Manage platform storage.
+- Configure file policies.
+- View platform-wide orders.
+- Manage payment records.
+- Manage website content.
+- Manage global settings.
+- View audit logs.
+- Manage notifications.
+- Configure integrations.
+- Enable or disable application features.
+- Handle customer privacy and deletion requests.
+
+Super Admin can initiate secure password-reset flows for shop owners and users.
+
+Never expose or retrieve users' existing passwords.
+
+## B. Shop Owner
+
+The owner has full authority over their own shop.
+
+Can:
+
+- Manage shop profile.
+- Manage printing services.
+- Manage pricing.
+- Generate QR codes.
+- Manage customers.
+- Manage employees.
+- Manage orders.
+- Preview and download files.
+- Manage notifications.
+- View analytics.
+- Manage subscriptions.
+- Configure retention settings.
+- View billing.
+- Manage shop settings.
+
+Cannot access another shop's data.
+
+## C. Shop Manager
+
+Configurable permissions:
+
+- View dashboard.
+- Manage print requests.
+- Assign jobs.
+- Manage customers.
+- View analytics.
+- Manage daily operations.
+- Update operational settings.
+
+## D. Print Operator
+
+Can:
+
+- View authorised print orders.
+- Preview files.
+- Download authorised files.
+- Update processing status.
+- Mark orders ready.
+- Add internal notes.
+
+Cannot manage pricing, subscriptions, shop ownership or employee permissions.
+
+## E. Customer
+
+Can:
+
+- Use public shop upload pages.
+- Upload documents.
+- Configure printing options.
+- Submit requests.
+- Track orders.
+- View their own order history.
+- Follow shops.
+- Manage profile.
+- Receive notifications.
+- Request account deletion.
+
+## F. Guest Customer
+
+Must be able to use the core service without registration.
+
+Can:
+
+- Scan QR.
+- Open shop upload page.
+- Upload files.
+- Configure print settings.
+- Submit order.
+- Receive secure tracking reference.
+- Track their order.
+
+Do not force customers to register simply to upload documents.
+
+---
+
+# 5. PUBLIC WEBSITE AND BRANDING
+
+Create a complete professional public website for QRPrint.
+
+Proposed domain: `qrprint.in` (subject to domain availability).
+
+Pages:
+
+1. Home.
+2. How It Works.
+3. Features.
+4. For Printing Shops.
+5. Find Nearby Shops.
+6. Pricing.
+7. FAQ.
+8. Contact.
+9. Login.
+10. Register Your Shop.
+11. Terms and Conditions.
+12. Privacy Policy.
+
+### Homepage
+
+Explain the customer journey:
+
+1. Scan the shop's QR code.
+2. Upload documents.
+3. Select printing preferences.
+4. Submit the request.
+5. Shop receives the order.
+6. Collect the printed documents.
+
+Include:
+
+- Professional hero section.
+- QRPrint branding.
+- Product benefits.
+- How it works.
+- Shop owner benefits.
+- Customer benefits.
+- Feature sections.
+- Subscription plans.
+- Testimonials only when genuine.
+- FAQs.
+- Registration CTA.
+- Footer.
+
+Use original QRPrint branding. Do not copy NijiPrint's logo or visual identity.
+
+---
+
+# 6. SHOP REGISTRATION AND ONBOARDING
+
+Implement a complete registration process.
+
+### Owner registration
+
+Collect:
+
+- Full name.
+- Email.
+- Mobile number.
+- Password.
+- Verification.
+
+### Shop details
+
+Collect:
+
+- Shop name.
+- Shop category.
+- Shop description.
+- Contact number.
+- Email.
+- Full address.
+- City.
+- State.
+- PIN code.
+- Latitude.
+- Longitude.
+- Shop logo.
+- Shop cover image.
+
+### Business services
+
+Allow selection of:
+
+- Photocopy.
+- B&W printing.
+- Colour printing.
+- Scanning.
+- Lamination.
+- Spiral binding.
+- Photo printing.
+- Document printing.
+- Other custom services.
+
+### Business settings
+
+- Opening hours.
+- Weekly holidays.
+- Shop availability.
+- Public visibility.
+- Contact preferences.
+- Printing services.
+- Pricing configuration.
+
+After successful registration:
+
+- Create the shop.
+- Associate the owner.
+- Create tenant settings.
+- Create default service configuration.
+- Assign the selected subscription.
+- Generate a permanent shop URL.
+- Generate a unique QR code.
+- Display onboarding completion.
+- Provide downloadable QR material.
+
+If Super Admin approval is enabled, shops must remain pending until approved.
+
+---
+
+# 7. CUSTOMER PORTAL AND DOCUMENT UPLOAD
+
+Build a beautiful mobile-first customer experience.
+
+Every shop must have a unique permanent URL:
+
+`qrprint.in/shop/shop-slug`
+
+The QR code must open the corresponding shop.
+
+Display:
+
+- Shop logo.
+- Shop name.
+- Shop address.
+- Contact information.
+- Available services.
+- Shop hours.
+- Upload documents button.
+
+### Supported document formats
+
+Initially support:
+
+- PDF.
+- DOC.
+- DOCX.
+- JPG.
+- JPEG.
+- PNG.
+
+Allow administrators to configure additional supported formats.
+
+### Upload functionality
+
+- Single and multiple file uploads.
+- Drag and drop on desktop.
+- Mobile file selection.
+- Upload progress.
+- Retry failed uploads.
+- Remove selected files.
+- File size validation.
+- File format validation.
+- Page count detection.
+- File information display.
+
+Show:
+
+- File name.
+- File format.
+- File size.
+- Page count.
+- Upload status.
+- Individual printing settings.
+
+Prevent duplicate submissions caused by repeated button clicks.
+
+---
+
+# 8. INDIVIDUAL PRINTING OPTIONS
+
+Every uploaded document must have its own independent print configuration.
+
+For every file, allow:
+
+### Copies
+- Number of copies.
+- Minimum and maximum configurable by shop.
+
+### Printing mode
+- Black and white.
+- Colour.
+
+### Paper size
+- A4.
+- A3.
+- A5.
+- Legal.
+- Letter.
+- Custom shop-supported sizes.
+
+### Sides
+- Single-sided.
+- Double-sided.
+
+### Orientation
+- Portrait.
+- Landscape.
+- Auto.
+
+### Page selection
+- All pages.
+- Specific pages.
+- Page ranges.
+
+### Additional settings
+- Collation.
+- Stapling, if available.
+- Binding, if available.
+- Special instructions.
+
+Display an easy-to-understand summary for each uploaded file.
+
+Do not apply one document's settings to all files unless the customer explicitly selects an apply-to-all option.
+
+---
+
+# 9. FILE ACCESS DURATION AND PRIVACY
+
+Implement temporary file access.
+
+Suggested customer options:
+
+- 10 minutes.
+- 30 minutes.
+- 1 hour.
+- Custom duration within shop policy.
+
+Show a visible countdown.
+
+Enforce expiry through backend timestamps and scheduled jobs.
+
+The system must distinguish:
+
+1. Customer upload session expiry.
+2. Customer download/access expiry.
+3. Active order file retention.
+4. Completed order retention.
+5. Permanent deletion.
+
+An active order must not lose its required printing files when the initial upload timer expires.
+
+### Secure storage requirements
+
+- Private storage.
+- Short-lived signed URLs.
+- Server-side access validation.
+- File validation.
+- Malware scanning.
+- Upload size restrictions.
+- Rate limiting.
+- Secure deletion.
+- Deletion audit records.
+
+Do not expose permanent public document URLs.
+
+Deletion must be verified against actual storage objects, not merely by removing Firestore records.
+
+---
+
+# 10. CUSTOMER ORDER SUBMISSION
+
+Before submitting, display a complete order summary.
+
+Include:
+
+- Shop name.
+- Customer details.
+- All uploaded documents.
+- Individual printing options.
+- Total copies.
+- Total pages.
+- Estimated price.
+- Special instructions.
+- File expiry policy.
+
+Generate a unique order ID.
+
+Allow guest checkout.
+
+Generate an unguessable tracking token for guest customers.
+
+Show a successful submission screen with:
+
+- Order reference.
+- Shop details.
+- Submission date/time.
+- Order status.
+- Tracking link.
+
+Never expose sequential order identifiers as sufficient proof of access.
+
+---
+
+# 11. SHOP OWNER DASHBOARD
+
+Create a complete, responsive shop dashboard.
+
+### Sidebar
+
+1. Dashboard.
+2. Print Requests.
+3. Files.
+4. Customers.
+5. QR Management.
+6. Printing Services.
+7. Pricing.
+8. Staff Management.
+9. Reports & Analytics.
+10. Notifications.
+11. Shop Profile.
+12. Subscription.
+13. Settings.
+
+### Dashboard cards
+
+Display real database values:
+
+- Orders today.
+- New requests.
+- Pending requests.
+- Processing orders.
+- Ready orders.
+- Completed orders.
+- Cancelled orders.
+- Total documents.
+- Storage usage.
+- Revenue.
+- Average processing time.
+
+Include charts for daily and monthly performance.
+
+All dashboard values must be calculated from actual authorised shop records.
+
+### Print Requests
+
+Create a complete searchable and filterable order management interface.
+
+Columns:
+
+- Order ID.
+- Customer.
+- Date and time.
+- File count.
+- Page count.
+- Printing requirements.
+- Estimated amount.
+- Assigned operator.
+- Status.
+- Actions.
+
+Filters:
+
+- Today.
+- Yesterday.
+- Custom date range.
+- Status.
+- Customer.
+- Order ID.
+- File type.
+
+Actions:
+
+- View details.
+- Preview documents.
+- Download documents.
+- Accept.
+- Reject.
+- Request clarification.
+- Confirm price.
+- Start printing.
+- Mark ready.
+- Mark completed.
+- Cancel.
+
+Maintain complete status history.
+
+### Files
+
+Provide:
+
+- Search.
+- Filters.
+- File preview.
+- Download.
+- File size.
+- File type.
+- Associated order.
+- Upload date.
+- Expiry date.
+- Deletion status.
+
+### Customers
+
+Provide:
+
+- Customer list.
+- Customer profile.
+- Contact details when available.
+- Total orders.
+- Order history.
+- Last order.
+- Internal notes.
+- Customer reporting.
+- Block/unblock controls.
+
+---
+
+# 12. ORDER PROCESSING AND WORKFLOW
+
+Implement a complete order lifecycle.
+
+Statuses:
+
+- NEW
+- UNDER_REVIEW
+- AWAITING_CUSTOMER
+- ACCEPTED
+- PAYMENT_PENDING
+- PROCESSING
+- READY_FOR_COLLECTION
+- COMPLETED
+- REJECTED
+- CANCELLED
+
+Rules:
+
+- Validate every status transition.
+- Record who changed the status.
+- Record timestamps.
+- Store internal notes.
+- Notify customers where appropriate.
+- Prevent unauthorised changes.
+- Preserve complete order history.
+
+The shop owner must be able to configure whether payment is required before printing.
+
+Support both online payment and cash payment.
+
+Do not automatically complete an order without an authorised action.
+
+---
+
+# 13. PRINTING PRICING ENGINE
+
+Every shop manages its own printing rates.
+
+Support:
+
+- B&W per-page charges.
+- Colour per-page charges.
+- A4/A3/A5 pricing.
+- Single-sided pricing.
+- Double-sided pricing.
+- Photocopy pricing.
+- Scanning pricing.
+- Lamination.
+- Binding.
+- Additional services.
+- Fixed charges.
+- Minimum order charges.
+- Discounts.
+- Tax configuration.
+
+Calculate prices based on:
+
+- Document page count.
+- Number of copies.
+- Print mode.
+- Paper size.
+- Side selection.
+- Additional services.
+
+Correctly distinguish printed page impressions from physical sheets for duplex printing.
+
+Allow manual price adjustments with audit history.
+
+The customer must see the estimated cost when pricing is configured.
+
+The shop must be able to confirm or adjust the final price before accepting an order.
+
+Never hardcode shop prices.
+
+---
+
+# 14. QR CODE MANAGEMENT
+
+Every shop gets a permanent QR code.
+
+Features:
+
+- Generate QR.
+- Preview QR.
+- Download PNG.
+- Download SVG.
+- Generate printable PDF.
+- Branded counter stand.
+- Printable poster.
+- Multiple QR codes based on subscription.
+- Enable/disable QR.
+- Regenerate QR.
+- QR scan analytics.
+- Upload conversion analytics.
+
+Allow QR labels such as:
+
+- Main Counter.
+- Reception.
+- College Counter.
+- Document Printing.
+- Photocopy Section.
+
+QR codes must point to permanent shop URLs.
+
+Do not embed temporary upload session information in QR codes.
+
+QRPrint should generate attractive ready-to-print QR posters with the shop name, QRPrint logo, shop branding and customer instructions.
+
+---
+
+# 15. CUSTOMER ACCOUNTS AND ORDER HISTORY
+
+Support guest and registered customer access.
+
+Registered customers can:
+
+- Create accounts.
+- Update profile.
+- View previous orders.
+- Track active orders.
+- View order details.
+- Follow shops.
+- Save favourite shops.
+- Reorder previous preferences.
+- Manage notifications.
+- Request account deletion.
+- Request data export.
+
+Guest customers must still have access to the core upload and order tracking functionality.
+
+A customer's private information must never be visible to unrelated customers.
+
+---
+
+# 16. NEARBY PRINTING SHOP DISCOVERY
+
+Build a public shop discovery feature.
+
+Features:
+
+- Find nearby shops.
+- Current location permission.
+- Manual city search.
+- PIN code search.
+- Area search.
+- Map view.
+- List view.
+- Distance calculation.
+- Shop timings.
+- Printing services.
+- Shop profile.
+- Directions.
+- Contact information.
+- Follow shop.
+- Ratings and reviews.
+
+Customers must be able to use manual search without sharing their location.
+
+Only active, approved, publicly listed shops should appear.
+
+Use Google Maps Platform with credentials configured through environment variables.
+
+---
+
+# 17. STAFF AND EMPLOYEE MANAGEMENT
+
+Shop owners can:
+
+- Add employees.
+- Invite employees.
+- Assign roles.
+- Configure granular permissions.
+- Reset passwords through secure recovery.
+- Activate/deactivate accounts.
+- View activity.
+- Assign orders.
+- Monitor operator performance.
+
+Staff access must be limited to their assigned shop.
+
+Provide staff activity logs.
+
+Prevent operators from changing subscription plans, shop ownership or sensitive pricing settings without permission.
+
+---
+
+# 18. NOTIFICATION SYSTEM
+
+Implement an integrated notification engine.
+
+Channels:
+
+- In-app notifications.
+- Email notifications.
+- Browser push notifications.
+- Optional SMS.
+- Optional WhatsApp Business API.
+
+Events:
+
+- New order.
+- Order accepted.
+- Order rejected.
+- Clarification requested.
+- Payment requested.
+- Payment confirmed.
+- Printing started.
+- Order ready.
+- Order completed.
+- File expiry approaching.
+- File deleted.
+
+Allow configurable shop notification preferences.
+
+Use Resend for email and Firebase Cloud Messaging for push notifications.
+
+Create proper notification logs and delivery status tracking.
+
+---
+
+# 19. SUPER ADMIN DASHBOARD
+
+Create a completely separate administrative portal.
+
+### Sidebar
+
+1. Overview.
+2. Shops.
+3. Customers.
+4. Platform Staff.
+5. Orders.
+6. Subscription Plans.
+7. Subscriptions.
+8. Payments.
+9. Storage Management.
+10. Categories.
+11. Notifications.
+12. Reports & Analytics.
+13. Website Content.
+14. Integrations.
+15. Platform Settings.
+16. Audit Logs.
+
+### Overview
+
+Show:
+
+- Total shops.
+- Active shops.
+- Pending shops.
+- Suspended shops.
+- Total customers.
+- Total orders.
+- Orders today.
+- Total uploaded files.
+- Storage usage.
+- Subscription revenue.
+- Active subscriptions.
+- New registrations.
+
+### Shop management
+
+Super Admin can:
+
+- Search all shops.
+- View complete shop profiles.
+- Approve/reject.
+- Activate/deactivate.
+- Suspend/unsuspend.
+- Edit shop information.
+- View shop orders.
+- View subscription.
+- View storage usage.
+- View activity.
+- Change subscription.
+- Process shop deletion requests.
+
+### Customer management
+
+- Search users.
+- View account information.
+- Suspend users.
+- Review abuse reports.
+- Manage complaints.
+- Process privacy requests.
+
+### Platform staff
+
+- Create administrators.
+- Assign admin roles.
+- Configure permissions.
+- Deactivate accounts.
+- Review administrative activity.
+
+Use granular administrative permissions.
+
+All privileged actions must be logged.
+
+---
+
+# 20. FREEMIUM SUBSCRIPTION SYSTEM
+
+Implement a fully configurable freemium subscription engine.
+
+Initial plan structure:
+
+### FREE
+
+- One registered shop.
+- One permanent QR code.
+- Limited monthly orders.
+- Limited storage.
+- Basic dashboard.
+- Core document upload.
+- Basic order management.
+- QRPrint branding.
+
+### STARTER
+
+- Higher order limits.
+- Higher storage.
+- Customer history.
+- Additional QR codes.
+- Advanced settings.
+- Basic analytics.
+
+### PROFESSIONAL
+
+- Multiple staff accounts.
+- Advanced analytics.
+- Additional QR codes.
+- Advanced reporting.
+- More storage.
+- Extended customer management.
+
+### BUSINESS
+
+- Multiple branches.
+- Centralised reporting.
+- Advanced staff permissions.
+- Higher limits.
+- Custom branding.
+- Advanced business management.
+
+These are initial suggested plans.
+
+Super Admin must be able to:
+
+- Create plans.
+- Edit plans.
+- Delete plans where safe.
+- Set monthly prices.
+- Set annual prices.
+- Set trial periods.
+- Set storage limits.
+- Set order limits.
+- Set staff limits.
+- Set QR limits.
+- Enable/disable features.
+- Configure grace periods.
+- Configure upgrade/downgrade policies.
+
+Do not hardcode plan restrictions in individual pages.
+
+Implement a central entitlement and usage service.
+
+Display plan usage in the shop dashboard.
+
+When a limit is reached:
+
+- Explain the limit.
+- Show current usage.
+- Offer upgrade.
+- Preserve existing records.
+- Prevent new restricted actions where appropriate.
+
+Do not unexpectedly delete existing data when a subscription expires.
+
+---
+
+# 21. PAYMENT AND BILLING
+
+Integrate Razorpay.
+
+Support:
+
+- Monthly subscriptions.
+- Annual subscriptions.
+- Payment verification.
+- Webhook processing.
+- Subscription renewals.
+- Upgrades.
+- Downgrades.
+- Cancellation.
+- Refund records.
+- Payment history.
+- Invoice generation.
+
+Keep QRPrint subscription payments separate from individual shop printing-order payments.
+
+Shop printing payments must be optional.
+
+Support:
+- Cash.
+- UPI.
+- Online payment.
+- Manual payment confirmation where configured.
+
+Verify payment status server-side.
+
+Never trust frontend payment confirmation.
+
+---
+
+# 22. REPORTS AND ANALYTICS
+
+### Shop analytics
+
+- Daily orders.
+- Weekly orders.
+- Monthly orders.
+- Completed orders.
+- Cancelled orders.
+- Revenue.
+- Printing volume.
+- Popular services.
+- Customer activity.
+- QR scans.
+- QR conversions.
+- Staff performance.
+- Storage consumption.
+
+### Super Admin analytics
+
+- Total shops.
+- Shop growth.
+- Customer growth.
+- Subscription revenue.
+- Active plans.
+- Storage usage.
+- Order volumes.
+- Geographical distribution.
+- Most popular services.
+- Churn and subscription trends.
+
+Include date filters and CSV export.
+
+Do not expose one shop's private analytics to another shop.
+
+---
+
+# 23. DATABASE ARCHITECTURE
+
+Use Firebase Firestore.
+
+Implement structured, documented collections:
+
+- users
+- shops
+- shopStaff
+- shopServices
+- shopPricing
+- qrCodes
+- customers
+- orders
+- orderFiles
+- fileAccessSessions
+- notifications
+- subscriptionPlans
+- subscriptions
+- payments
+- reviews
+- shopFollowers
+- auditLogs
+- platformSettings
+- shopBranches
+- printerDevices
+- printJobs
+
+Every record must have appropriate:
+
+- Document ID.
+- Created timestamp.
+- Updated timestamp.
+- Tenant ID where applicable.
+- Owner ID where applicable.
+- Status.
+- Required relationships.
+
+Implement TypeScript interfaces and runtime validation schemas.
+
+Create required Firestore indexes.
+
+Avoid unnecessary duplication and multiple competing sources of truth.
+
+Use transactions and atomic server-side operations for critical operations.
+
+---
+
+# 24. ADVANCED PRINT QUEUE AND PRINTER MANAGEMENT
+
+Build the foundation for advanced printing operations.
+
+Initial functionality:
+
+- Preview files.
+- Download files.
+- Approve print jobs.
+- Assign operators.
+- Track printing status.
+- Mark jobs ready.
+- Complete orders.
+
+Prepare the architecture for a future local print agent.
+
+Future-ready entities:
+- Printer devices.
+- Printer connection status.
+- Print job queue.
+- Job priority.
+- Job execution status.
+- Print errors.
+- Printer availability.
+- Print completion logs.
+
+Do not claim direct printer integration is operational until a real printer connection has been implemented and tested.
+
+---
+
+# 25. UI/UX DESIGN REQUIREMENTS
+
+Create a premium, professional SaaS design.
+
+### Brand identity
+
+Brand: QRPrint
+
+Tagline: Scan. Upload. Print.
+
+### Colour palette
+
+- Emerald green: Primary.
+- Forest green: Secondary.
+- Mint green: Accent.
+- White: Main background.
+- Light grey: Card backgrounds.
+- Deep navy: Main text.
+
+### Typography
+
+Use Inter.
+
+### Shop dashboard
+
+- Modern sidebar.
+- Professional dashboard cards.
+- Searchable tables.
+- Status badges.
+- Charts.
+- Clear actions.
+- Responsive layouts.
+
+### Customer portal
+
+- Mobile-first.
+- Minimal steps.
+- Large upload button.
+- Simple print options.
+- Clear file summaries.
+- Easy submission.
+- Accessible controls.
+
+### Super Admin
+
+- Professional SaaS administration interface.
+- Advanced filtering.
+- Data tables.
+- Analytics.
+- Confirmation dialogs.
+- Audit history.
+
+Use reusable components and consistent design tokens.
+
+Avoid unnecessary animations, clutter and oversized elements.
+
+The application must work correctly on desktop, tablet and mobile.
+
+---
+
+# 26. APPLICATION SECURITY
+
+Security is mandatory.
+
+Implement:
+
+- Firebase Authentication.
+- Secure server-side sessions.
+- Role-based access control.
+- Tenant isolation.
+- Protected API endpoints.
+- Firebase Security Rules.
+- Private storage.
+- Signed URLs.
+- Input validation.
+- Output sanitisation.
+- Rate limiting.
+- Secure headers.
+- CSRF protection where applicable.
+- File validation.
+- Malware scanning.
+- Audit logs.
+- Payment webhook verification.
+- Secure account recovery.
+- Data deletion.
+- Backup strategy.
+
+Never store plain-text passwords.
+
+Never expose private Firebase Admin credentials.
+
+Never commit `.env` secrets.
+
+Create a complete `.env.example`.
+
+Implement appropriate privacy consent, retention and deletion controls.
+
+Design the platform with applicable Indian data protection requirements in mind.
+
+---
+
+# 27. REQUIRED APPLICATION NAVIGATION
+
+Ensure all navigation is role-aware.
+
+### Public navigation
+Home, Features, Find Shops, Pricing, Login, Register Shop.
+
+### Customer navigation
+Home, Upload, My Orders, Find Shops, Profile, Notifications.
+
+### Shop navigation
+Dashboard, Print Requests, Files, Customers, QR Management, Services, Pricing, Staff, Analytics, Notifications, Subscription, Settings.
+
+### Super Admin navigation
+Overview, Shops, Customers, Administrators, Orders, Plans, Subscriptions, Payments, Storage, Reports, Content, Integrations, Settings, Audit Logs.
+
+Do not display irrelevant portal links.
+
+For example:
+- A merchant must land on the merchant dashboard.
+- A customer must land on the customer portal.
+- A staff member must land on the staff dashboard.
+- A Super Admin must land on the administration dashboard.
+
+Enforce these rules on the server, not just in frontend routing.
+
+---
+
+# 28. BUSINESS LOGIC AND EDGE CASES
+
+Implement the following scenarios correctly.
+
+1. A customer uploads multiple documents with different print settings.
+2. A customer uploads a file but does not submit an order.
+3. A customer refreshes during upload.
+4. A customer submits the same order repeatedly.
+5. A shop reaches its monthly order limit.
+6. A shop reaches its storage limit.
+7. A subscription expires while orders are pending.
+8. An owner suspends an employee.
+9. A customer cancels an order.
+10. A shop rejects an order.
+11. A file expires while its order is active.
+12. A payment succeeds but the browser closes.
+13. A payment webhook is received twice.
+14. A shop is suspended by Super Admin.
+15. A shop changes its public slug.
+16. A QR code is disabled.
+17. A customer loses their tracking link.
+18. An operator attempts to access another shop.
+19. A document cannot be previewed.
+20. Automatic deletion fails.
+
+Provide meaningful error messages and safe recovery mechanisms.
+
+Never silently lose customer documents or order records.
+
+---
+
+# 29. COMPLETE TESTING AND VALIDATION
+
+Before declaring QRPrint ready, validate the actual application.
+
+### Authentication
+- Registration.
+- Login.
+- Logout.
+- Password recovery.
+- Role-based redirection.
+- Session security.
+
+### Multi-tenancy
+- Shop isolation.
+- File isolation.
+- Customer isolation.
+- Staff isolation.
+- API authorisation.
+
+### Customer workflow
+- QR scanning.
+- Uploading multiple files.
+- Configuring print options.
+- Submitting requests.
+- Tracking orders.
+
+### Shop workflow
+- Receiving orders.
+- Previewing files.
+- Accepting/rejecting.
+- Confirming price.
+- Processing.
+- Marking ready.
+- Completing orders.
+
+### File management
+- Expiry.
+- Active order retention.
+- Secure download.
+- Automatic deletion.
+- Deletion verification.
+
+### Subscription
+- Free plan.
+- Premium plan.
+- Usage limits.
+- Upgrade.
+- Downgrade.
+- Expiry.
+- Renewal.
+
+### Super Admin
+- Shop management.
+- User management.
+- Subscription management.
+- Platform settings.
+- Audit logging.
+
+### Payment
+- Razorpay integration.
+- Webhook verification.
+- Duplicate webhook handling.
+- Failed payments.
+- Successful payments.
+
+### Final validation
+- Production build.
+- TypeScript checks.
+- Lint checks.
+- Security Rules validation.
+- Responsive UI.
+- API error handling.
+- No broken navigation.
+- No non-functional buttons.
+- No exposed secrets.
+
+Do not report successful tests that have not actually been executed.
+
+---
+
+# 30. DEVELOPMENT AND DEPLOYMENT WORKFLOW
+
+The development environment must support the following workflow.
+
+GOOGLE AI STUDIO:
+- Application generation.
+- Code development.
+- UI design.
+- Feature implementation.
+
+VS CODE / ANTIGRAVITY:
+- Local code editing.
+- Debugging.
+- Development.
+- Testing.
+- File management.
+
+GITHUB:
+- Central source repository.
+- Commit all approved changes.
+- Push code.
+- Maintain source consistency.
+
+VERCEL:
+- Staging environment.
+- Preview deployments.
+- Functional testing.
+- Integration validation.
+
+HOSTINGER:
+- Final production hosting.
+- Production domain.
+- Production environment configuration.
+
+Ensure the project can be cloned and run locally.
+
+Provide:
+- Installation instructions.
+- Development commands.
+- Build commands.
+- Environment configuration.
+- Firebase setup instructions.
+- GitHub setup instructions.
+- Vercel deployment instructions.
+- Hostinger deployment instructions.
+- Production migration instructions.
+
+Do not hardcode staging or production domains into business logic.
+
+Use separate environment configurations.
+
+Never deploy unfinished or unvalidated changes to production.
+
+---
+
+# 31. FINAL DELIVERABLES
+
+The final deliverable must be a complete QRPrint application containing:
+
+1. Public marketing website.
+2. Shop registration.
+3. Authentication.
+4. Multi-tenant architecture.
+5. Customer portal.
+6. Guest document upload.
+7. Individual printing preferences.
+8. QR code generation.
+9. Shop owner dashboard.
+10. Staff dashboard.
+11. Order management.
+12. File management.
+13. Secure file storage.
+14. Automatic file deletion.
+15. Printing pricing engine.
+16. Customer management.
+17. Staff management.
+18. Nearby shop discovery.
+19. Shop following.
+20. Customer order history.
+21. Notification system.
+22. Super Admin dashboard.
+23. Freemium subscription management.
+24. Razorpay integration.
+25. Analytics and reporting.
+26. Audit logs.
+27. Printer management foundation.
+28. Firebase security rules.
+29. Database indexes.
+30. API documentation.
+31. `.env.example`.
+32. Setup documentation.
+33. Deployment documentation.
+34. Testing documentation.
+
+---
+
+# 32. FINAL EXECUTION INSTRUCTION
+
+Build the complete QRPrint application as one integrated product.
+
+Do not divide the deliverable into development phases.
+
+Do not stop after creating the project structure.
+
+Do not stop after creating the landing page.
+
+Do not stop after creating dashboard designs.
+
+Do not substitute mock data for actual functionality.
+
+Do not leave unfinished modules with placeholder buttons.
+
+Implement the complete database, frontend, backend, authentication, business logic, integrations, security and administrative functionality.
+
+Prioritise correct architecture and functional integration over superficial visual completeness.
+
+If a third-party integration cannot be activated because credentials are unavailable, implement its full integration structure and clearly identify the missing configuration. Do not simulate successful external transactions.
+
+If any requirement conflicts with the selected technology or hosting environment, explain the conflict and implement the closest secure, portable alternative without silently removing functionality.
+
+Inspect the generated application, run the available checks, fix identified errors and provide a clear completion report.
+
+The final objective is:
+
+**QRPrint – A complete, secure, scalable, multi-tenant SaaS operating platform for printing and Xerox businesses, ready for real-world shop registrations and customer document submissions.**

@@ -1,0 +1,6 @@
+{
+  "name": "QRPrint — Scan. Upload. Print.",
+  "description": "Multi-tenant SaaS operating platform for printing businesses, photocopy centres, and Xerox shops in India with QR document upload, individual print settings, auto-expiry storage, pricing engine, and Razorpay subscriptions.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
