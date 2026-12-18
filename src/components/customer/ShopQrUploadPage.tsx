@@ -63,7 +63,7 @@ interface UploadedFileDraft extends PrintItemConfig {
 }
 
 export function ShopQrUploadPage({ slug }: { slug: string }) {
-  const { firebaseUser, profile, platformSettings, plans, getIdToken, signInWithGoogle } = useAuth();
+  const { firebaseUser, profile, isAdmin, platformSettings, plans, getIdToken, signInWithGoogle } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [guestSessionId] = useState(() => {
     const raw =
@@ -135,10 +135,35 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
       setLoadingShop(true);
       setLoadError(null);
       try {
-        const shopQ = query(collection(db, 'shops'), where('slug', '==', slug));
-        const shopSnap = await getDocs(shopQ);
+        // 1. Public query matching firestore.rules allow list predicate
+        let shopSnap = await getDocs(
+          query(
+            collection(db, 'shops'),
+            where('slug', '==', slug),
+            where('approvalStatus', '==', 'APPROVED'),
+            where('status', '==', 'ACTIVE'),
+            where('isPublic', '==', true)
+          )
+        );
+
+        // 2. Owner fallback (allows owners to preview pending/private shops)
+        if (shopSnap.empty && firebaseUser) {
+          shopSnap = await getDocs(
+            query(
+              collection(db, 'shops'),
+              where('slug', '==', slug),
+              where('ownerId', '==', firebaseUser.uid)
+            )
+          );
+        }
+
+        // 3. Platform admin fallback
+        if (shopSnap.empty && isAdmin) {
+          shopSnap = await getDocs(query(collection(db, 'shops'), where('slug', '==', slug)));
+        }
+
         if (shopSnap.empty) {
-          setLoadError('Print shop not found or link is inactive.');
+          setLoadError('Print shop not found, pending approval, or link is currently inactive.');
           setLoadingShop(false);
           return;
         }
@@ -148,20 +173,34 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
         // Check QR code query parameter if customer scanned a specific standee
         const params = new URLSearchParams(window.location.search);
         const qrParam = params.get('qr');
-        const qrSnap = await getDocs(query(collection(db, 'qrCodes'), where('shopId', '==', shopDoc.id)));
-        const qrList = qrSnap.docs.map((d) => d.data() as QRCodeRecord);
-        if (qrParam) {
-          const matchedQr = qrList.find((qItem) => qItem.id === qrParam);
-          if (matchedQr && !matchedQr.isActive) {
+        try {
+          const isOwnerOrAdmin = Boolean(isAdmin || (firebaseUser && firebaseUser.uid === shopDoc.ownerId));
+          const qrQuery = isAdmin
+            ? query(collection(db, 'qrCodes'), where('shopId', '==', shopDoc.id))
+            : firebaseUser && firebaseUser.uid === shopDoc.ownerId
+              ? query(collection(db, 'qrCodes'), where('shopId', '==', shopDoc.id), where('ownerId', '==', firebaseUser.uid))
+              : query(collection(db, 'qrCodes'), where('shopId', '==', shopDoc.id), where('isActive', '==', true));
+          const qrSnap = await getDocs(qrQuery);
+          const qrList = qrSnap.docs.map((d) => d.data() as QRCodeRecord);
+          if (qrParam) {
+            const matchedQr = qrList.find((qItem) => qItem.id === qrParam);
+            if (isOwnerOrAdmin) {
+              if (matchedQr && !matchedQr.isActive) {
+                setQrDisabled(true);
+              }
+            } else if (!matchedQr) {
+              setQrDisabled(true);
+            } else if (firebaseUser) {
+              updateDoc(doc(db, 'qrCodes', matchedQr.id), {
+                scanCount: increment(1),
+                updatedAt: serverTimestamp(),
+              }).catch(() => {});
+            }
+          } else if (isOwnerOrAdmin && qrList.length > 0 && qrList.every((qItem) => !qItem.isActive)) {
             setQrDisabled(true);
-          } else if (matchedQr && firebaseUser) {
-            updateDoc(doc(db, 'qrCodes', matchedQr.id), {
-              scanCount: increment(1),
-              updatedAt: serverTimestamp(),
-            }).catch(() => {});
           }
-        } else if (qrList.length > 0 && qrList.every((qItem) => !qItem.isActive)) {
-          setQrDisabled(true);
+        } catch {
+          // Do not block shop upload counter if optional QR metadata query fails
         }
 
         // Load pricing
@@ -199,7 +238,7 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
       }
     };
     void load();
-  }, [slug, firebaseUser]);
+  }, [slug, firebaseUser, isAdmin]);
 
   const effectiveAccessMinutes = useMemo(() => {
     const shopCap = shop?.maxFileExpiryMinutes || 120;

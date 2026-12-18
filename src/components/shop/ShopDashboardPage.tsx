@@ -138,8 +138,16 @@ export function ShopDashboardPage() {
         getDocs(query(collection(db, 'orders'), where('shopId', '==', activeShop.id))),
         getDocs(query(collection(db, 'orderFiles'), where('shopId', '==', activeShop.id))),
         getDocs(query(collection(db, 'customers'), where('shopId', '==', activeShop.id))),
-        getDocs(query(collection(db, 'qrCodes'), where('shopId', '==', activeShop.id))),
-        getDocs(query(collection(db, 'shopServices'), where('shopId', '==', activeShop.id))),
+        getDocs(
+          activeShop.ownerId === firebaseUser.uid
+            ? query(collection(db, 'qrCodes'), where('shopId', '==', activeShop.id), where('ownerId', '==', firebaseUser.uid))
+            : query(collection(db, 'qrCodes'), where('shopId', '==', activeShop.id), where('isActive', '==', true))
+        ),
+        getDocs(
+          activeShop.ownerId === firebaseUser.uid
+            ? query(collection(db, 'shopServices'), where('shopId', '==', activeShop.id), where('ownerId', '==', firebaseUser.uid))
+            : query(collection(db, 'shopServices'), where('shopId', '==', activeShop.id), where('isEnabled', '==', true))
+        ),
         getDoc(doc(db, 'shopPricing', activeShop.id)),
         getDocs(query(collection(db, 'shopStaff'), where('shopId', '==', activeShop.id))).catch(() => null),
         getDocs(query(collection(db, 'notifications'), where('recipientUserId', '==', firebaseUser.uid))),
