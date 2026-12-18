@@ -17,7 +17,12 @@
    ```
 
 ## 2. Firebase Configuration & Security Rules
-- Client config lives in `firebase-applet-config.json` (project `lifora-53cc3`).
+- Do **not** commit `firebase-applet-config.json` to GitHub (it is listed in `.gitignore`). Copy `firebase-applet-config.example.json` for local dev or configure the `VITE_FIREBASE_*` and `FIREBASE_PROJECT_ID` / `FIREBASE_DATABASE_ID` environment variables from `.env.example` in your hosting provider (Vercel, Cloud Run, VPS).
+- Note on Firebase Web API keys: A Firebase Web API key identifies your project to browsers and is always visible in client bundles; real data protection comes from Firebase Auth + `firestore.rules` + **Google Cloud API Key restrictions**.
+- To resolve a GitHub secret-scanning alert on an earlier commit:
+  1. In **Google Cloud Console → APIs & Services → Credentials**, restrict the flagged API key to your allowed HTTP referrers (e.g. `https://your-domain.com/*`) and restrict API targets to only Firebase APIs (Identity Toolkit, Token Service, Firestore, Installations). If the key was unrestricted and used for billed APIs, rotate it and update `VITE_FIREBASE_API_KEY`.
+  2. Remove the tracked file from git (`git rm --cached firebase-applet-config.json`) and push the commit. To purge it from past commits like `4463e2c7`, rewrite history with `git filter-repo --path firebase-applet-config.json --invert-paths` (or BFG Repo-Cleaner) and force-push.
+  3. Close the alert in GitHub → Security → Secret scanning after confirming restrictions/rotation.
 - Firestore Security Rules are defined in `firestore.rules` and validated with:
   ```bash
   npx eslint firestore.rules

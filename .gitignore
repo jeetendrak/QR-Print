@@ -8,3 +8,5 @@ coverage/
 !.env.example
 storage/
 .gmp_cache/
+firebase-applet-config.json
+!firebase-applet-config.example.json

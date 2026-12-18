@@ -15,17 +15,20 @@ const PORT = Number(process.env.PORT || 3000);
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 
-// Read Firebase projectId from firebase-applet-config.json for ID token verification (requires no IAM)
+// Read Firebase projectId & databaseId from env vars first, falling back to local firebase-applet-config.json
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-let firebaseProjectId = '';
-if (fs.existsSync(firebaseConfigPath)) {
+let firebaseProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '';
+let firebaseDatabaseId = process.env.FIREBASE_DATABASE_ID || process.env.VITE_FIREBASE_DATABASE_ID || '';
+if ((!firebaseProjectId || !firebaseDatabaseId) && fs.existsSync(firebaseConfigPath)) {
   try {
     const cfg = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
-    firebaseProjectId = cfg.projectId || '';
+    if (!firebaseProjectId) firebaseProjectId = cfg.projectId || '';
+    if (!firebaseDatabaseId) firebaseDatabaseId = cfg.firestoreDatabaseId || '';
   } catch (err) {
     console.error('Failed to parse firebase-applet-config.json:', err);
   }
 }
+if (!firebaseDatabaseId) firebaseDatabaseId = '(default)';
 
 if (firebaseProjectId && firebaseProjectId !== 'remixed-project-id') {
   if (!getAdminApps().length) {
@@ -261,12 +264,50 @@ function verifyUrlToken(fileId: string, expMs: number, disposition: string, sig:
 }
 
 // ============================================================================
-// AUTH HELPER: VERIFY FIREBASE ID TOKEN
+// AUTH & RBAC HELPERS: VERIFY FIREBASE ID TOKEN + CALLER-SCOPED FIRESTORE CHECKS
 // ============================================================================
 interface VerifiedAuthUser {
   uid: string;
   email: string;
   emailVerified: boolean;
+  idToken: string;
+}
+
+const SUPER_ADMIN_EMAIL = 'jeetendrakulkarni1@gmail.com';
+
+const STRICT_MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+};
+
+const SAFE_INLINE_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'png']);
+
+function safeEqualStrings(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isValidResourceId(id: string): boolean {
+  return /^[a-zA-Z0-9_-]{1,128}$/.test(id);
+}
+
+function isValidGuestSessionId(id: string): boolean {
+  return /^[a-zA-Z0-9_-]{12,64}$/.test(id);
+}
+
+function extractGuestSessionId(req: Request): string {
+  const fromHeader = String(req.headers['x-guest-session-id'] || '').trim();
+  const fromBody = String((req.body && req.body.guestSessionId) || '').trim();
+  const fromQuery = String((req.query && req.query.guestSessionId) || '').trim();
+  const candidate = fromHeader || fromBody || fromQuery;
+  return isValidGuestSessionId(candidate) ? candidate : '';
 }
 
 async function verifyBearerUser(req: Request): Promise<VerifiedAuthUser | null> {
@@ -281,10 +322,52 @@ async function verifyBearerUser(req: Request): Promise<VerifiedAuthUser | null> 
       uid: decoded.uid,
       email: decoded.email || '',
       emailVerified: Boolean(decoded.email_verified),
+      idToken,
     };
   } catch {
     return null;
   }
+}
+
+async function fetchFirestoreDocAsUser(
+  collection: string,
+  docId: string,
+  idToken: string
+): Promise<Record<string, { stringValue?: string }> | null> {
+  if (!firebaseProjectId || !isValidResourceId(collection) || !/^[a-zA-Z0-9_-]{1,256}$/.test(docId)) {
+    return null;
+  }
+  const dbSegment = encodeURIComponent(firebaseDatabaseId || '(default)');
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseProjectId)}/databases/${dbSegment}/documents/${collection}/${encodeURIComponent(docId)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { fields?: Record<string, { stringValue?: string }> };
+    return json.fields || null;
+  } catch {
+    return null;
+  }
+}
+
+async function isPlatformAdmin(user: VerifiedAuthUser): Promise<boolean> {
+  if (user.email.toLowerCase() === SUPER_ADMIN_EMAIL) return true;
+  const adminDoc = await fetchFirestoreDocAsUser('admins', user.uid, user.idToken);
+  return adminDoc?.status?.stringValue === 'ACTIVE';
+}
+
+async function isAuthorizedForShop(user: VerifiedAuthUser, shopId: string): Promise<boolean> {
+  if (!isValidResourceId(shopId)) return false;
+  if (await isPlatformAdmin(user)) return true;
+
+  const shopDoc = await fetchFirestoreDocAsUser('shops', shopId, user.idToken);
+  if (shopDoc?.ownerId?.stringValue === user.uid) return true;
+
+  const staffDoc = await fetchFirestoreDocAsUser('shopStaff', `${shopId}_${user.uid}`, user.idToken);
+  if (staffDoc?.status?.stringValue === 'ACTIVE') return true;
+
+  return false;
 }
 
 // ============================================================================
@@ -463,18 +546,22 @@ async function startServer() {
       }
 
       const authUser = await verifyBearerUser(req);
-      const guestSessionId = String(req.body.guestSessionId || 'guest').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'guest';
+      const rawGuestSessionId = String(req.body.guestSessionId || '').trim();
+      const guestSessionId = isValidGuestSessionId(rawGuestSessionId)
+        ? rawGuestSessionId
+        : `gs_${crypto.randomBytes(12).toString('hex')}`;
       const customerId = authUser ? authUser.uid : `guest_${guestSessionId}`;
 
       const originalName = path.basename(file.originalname || 'document.pdf').slice(0, 200);
       const ext = path.extname(originalName).replace('.', '').toLowerCase();
+      // Never allow client-supplied formats outside the server's safe allowlist
       const customAllowed = String(req.body.allowedFormats || '')
         .split(',')
         .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
+        .filter((s) => DEFAULT_ALLOWED_EXTENSIONS.has(s));
       const allowedSet = customAllowed.length > 0 ? new Set(customAllowed) : DEFAULT_ALLOWED_EXTENSIONS;
 
-      if (!ext || !allowedSet.has(ext)) {
+      if (!ext || !allowedSet.has(ext) || !STRICT_MIME_BY_EXT[ext]) {
         res.status(400).json({ error: `Unsupported file format (.${ext || 'unknown'}). Allowed: ${Array.from(allowedSet).join(', ').toUpperCase()}.` });
         return;
       }
@@ -502,10 +589,11 @@ async function startServer() {
       fs.writeFileSync(resolvedPath, file.buffer);
       const sha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
       const clientPageCount = Number(req.body.pageCount || 0);
-      const pageCount = clientPageCount > 0 ? clientPageCount : estimatePageCount(file.buffer, ext);
+      const pageCount = clientPageCount > 0 ? Math.min(clientPageCount, 5000) : estimatePageCount(file.buffer, ext);
 
       const accessMinutes = Math.min(1440, Math.max(5, Number(req.body.accessMinutes || 30)));
       const nowMs = Date.now();
+      const canonicalMime = STRICT_MIME_BY_EXT[ext];
       const meta: StoredFileMeta = {
         fileId,
         shopId,
@@ -514,7 +602,7 @@ async function startServer() {
         originalName,
         safeDiskName,
         extension: ext,
-        mimeType: file.mimetype || 'application/octet-stream',
+        mimeType: canonicalMime,
         sizeBytes: file.size,
         pageCount,
         sha256,
@@ -544,6 +632,7 @@ async function startServer() {
         accessMinutes: meta.accessMinutes,
         deletionStatus: meta.deletionStatus,
         sha256: meta.sha256,
+        ...(!authUser ? { guestSessionId } : {}),
       });
     } catch (err) {
       console.error('Upload error:', err);
@@ -560,6 +649,18 @@ async function startServer() {
       res.status(404).json({ error: 'File not found.' });
       return;
     }
+
+    const authUser = await verifyBearerUser(req);
+    const guestSessionId = extractGuestSessionId(req);
+    const ownsAsUser = Boolean(authUser && meta.customerId === authUser.uid);
+    const ownsAsGuest = Boolean(guestSessionId && meta.isGuest && safeEqualStrings(meta.customerId, `guest_${guestSessionId}`));
+    const canManageShop = authUser ? await isAuthorizedForShop(authUser, meta.shopId) : false;
+
+    if (!ownsAsUser && !ownsAsGuest && !canManageShop) {
+      res.status(403).json({ error: 'Not authorized to remove this file.' });
+      return;
+    }
+
     if (meta.retentionState === 'ORDER_ACTIVE') {
       res.status(409).json({ error: 'Cannot delete file while attached to an active print order.' });
       return;
@@ -594,24 +695,37 @@ async function startServer() {
   });
 
   // Lock files when an order is submitted so upload-session expiry never destroys active order files
-  app.post('/api/files/lock-order', rateLimit(60, 60000), (req, res) => {
+  app.post('/api/files/lock-order', rateLimit(60, 60000), async (req, res) => {
     const { fileIds, orderId, shopId, trackingToken } = req.body || {};
-    if (!Array.isArray(fileIds) || !orderId || !shopId) {
-      res.status(400).json({ error: 'fileIds, orderId, and shopId are required.' });
+    if (!Array.isArray(fileIds) || !orderId || !shopId || !isValidResourceId(String(shopId))) {
+      res.status(400).json({ error: 'fileIds, orderId, and valid shopId are required.' });
       return;
     }
+
+    const authUser = await verifyBearerUser(req);
+    const guestSessionId = extractGuestSessionId(req);
+    if (!authUser && !guestSessionId) {
+      res.status(401).json({ error: 'Authentication or valid upload session is required to lock files.' });
+      return;
+    }
+
     const files = readJsonStore<Record<string, StoredFileMeta>>(FILES_META_PATH, {});
     const updated: string[] = [];
-    for (const id of fileIds) {
+    for (const id of fileIds.slice(0, 50)) {
       const meta = files[String(id)];
-      if (meta && meta.shopId === shopId && meta.deletionStatus !== 'DELETED') {
-        meta.retentionState = 'ORDER_ACTIVE';
-        meta.deletionStatus = 'RETENTION_LOCKED';
-        meta.orderId = String(orderId);
-        meta.trackingToken = trackingToken ? String(trackingToken) : null;
-        files[meta.fileId] = meta;
-        updated.push(meta.fileId);
-      }
+      if (!meta || meta.shopId !== shopId || meta.deletionStatus === 'DELETED') continue;
+      if (meta.retentionState !== 'UPLOAD_SESSION') continue;
+
+      const ownsAsUser = Boolean(authUser && meta.customerId === authUser.uid);
+      const ownsAsGuest = Boolean(guestSessionId && meta.isGuest && safeEqualStrings(meta.customerId, `guest_${guestSessionId}`));
+      if (!ownsAsUser && !ownsAsGuest) continue;
+
+      meta.retentionState = 'ORDER_ACTIVE';
+      meta.deletionStatus = 'RETENTION_LOCKED';
+      meta.orderId = String(orderId).slice(0, 128);
+      meta.trackingToken = trackingToken ? String(trackingToken).slice(0, 128) : null;
+      files[meta.fileId] = meta;
+      updated.push(meta.fileId);
     }
     writeJsonStore(FILES_META_PATH, files);
     res.json({ lockedCount: updated.length, fileIds: updated });
@@ -625,8 +739,12 @@ async function startServer() {
       return;
     }
     const { orderId, shopId, retentionHours } = req.body || {};
-    if (!orderId || !shopId) {
-      res.status(400).json({ error: 'orderId and shopId are required.' });
+    if (!orderId || !shopId || !isValidResourceId(String(shopId))) {
+      res.status(400).json({ error: 'orderId and valid shopId are required.' });
+      return;
+    }
+    if (!(await isAuthorizedForShop(authUser, String(shopId)))) {
+      res.status(403).json({ error: 'Not authorized to manage files for this shop.' });
       return;
     }
     const hours = Math.max(0, Math.min(720, Number(retentionHours ?? 24)));
@@ -667,19 +785,33 @@ async function startServer() {
     }
 
     const authUser = await verifyBearerUser(req);
-    const validGuestToken = Boolean(trackingToken && meta.trackingToken && trackingToken === meta.trackingToken);
-    const isSameUploadSession = Boolean(req.body.guestSessionId && meta.customerId === `guest_${req.body.guestSessionId}`);
+    const guestSessionId = extractGuestSessionId(req);
+    const validGuestToken = Boolean(
+      typeof trackingToken === 'string' &&
+      trackingToken.length >= 16 &&
+      meta.trackingToken &&
+      safeEqualStrings(trackingToken, meta.trackingToken)
+    );
+    const isSameUploadSession = Boolean(
+      guestSessionId && meta.isGuest && safeEqualStrings(meta.customerId, `guest_${guestSessionId}`)
+    );
+    const ownsAsUser = Boolean(authUser && meta.customerId === authUser.uid);
+    const authorizedShopOrAdmin = authUser && !ownsAsUser ? await isAuthorizedForShop(authUser, meta.shopId) : false;
 
-    if (!authUser && !validGuestToken && !isSameUploadSession) {
-      res.status(401).json({ error: 'Authorized session or valid tracking token required to access private file.' });
+    if (!ownsAsUser && !authorizedShopOrAdmin && !validGuestToken && !isSameUploadSession) {
+      res.status(403).json({ error: 'Authorized shop member, owner, or valid tracking token required to access this file.' });
       return;
     }
 
-    const mode: 'inline' | 'attachment' = disposition === 'attachment' ? 'attachment' : 'inline';
+    const mode: 'inline' | 'attachment' =
+      disposition === 'attachment' || !SAFE_INLINE_EXTENSIONS.has(meta.extension)
+        ? 'attachment'
+        : 'inline';
     const expMs = Date.now() + 120 * 1000; // 2-minute short-lived URL
     const sig = signUrlToken(meta.fileId, expMs, mode);
     const url = `/api/files/stream?fileId=${encodeURIComponent(meta.fileId)}&exp=${expMs}&disposition=${mode}&sig=${sig}`;
-    res.json({ url, expiresInSeconds: 120, fileName: meta.originalName, mimeType: meta.mimeType });
+    const canonicalMime = STRICT_MIME_BY_EXT[meta.extension] || 'application/octet-stream';
+    res.json({ url, expiresInSeconds: 120, fileName: meta.originalName, mimeType: canonicalMime });
   });
 
   // Stream private file via verified short-lived signed URL
@@ -707,10 +839,13 @@ async function startServer() {
       return;
     }
 
+    const canonicalMime = STRICT_MIME_BY_EXT[meta.extension] || 'application/octet-stream';
+    const enforcedDisposition = SAFE_INLINE_EXTENSIONS.has(meta.extension) ? disposition : 'attachment';
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-    res.setHeader('Content-Type', meta.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Security-Policy', 'sandbox');
+    res.setHeader('Content-Type', canonicalMime);
     const safeName = meta.originalName.replace(/["\r\n]/g, '_');
-    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+    res.setHeader('Content-Disposition', `${enforcedDisposition}; filename="${safeName}"`);
     fs.createReadStream(resolvedPath).pipe(res);
   });
 
@@ -718,6 +853,20 @@ async function startServer() {
     const authUser = await verifyBearerUser(req);
     if (!authUser) {
       res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const shopId = req.body && req.body.shopId ? String(req.body.shopId) : null;
+    if (shopId) {
+      if (!(await isAuthorizedForShop(authUser, shopId))) {
+        res.status(403).json({ error: 'Not authorized to purge files for this shop.' });
+        return;
+      }
+      const purged = purgeExpiredFilesNow('MANUAL_VERIFIED_PURGE').filter((e) => e.shopId === shopId);
+      res.json({ purgedCount: purged.length, entries: purged });
+      return;
+    }
+    if (!(await isPlatformAdmin(authUser))) {
+      res.status(403).json({ error: 'Platform admin access required for global purge.' });
       return;
     }
     const purged = purgeExpiredFilesNow('MANUAL_VERIFIED_PURGE');
@@ -731,6 +880,15 @@ async function startServer() {
       return;
     }
     const shopId = req.query.shopId ? String(req.query.shopId) : null;
+    if (shopId) {
+      if (!(await isAuthorizedForShop(authUser, shopId))) {
+        res.status(403).json({ error: 'Not authorized to view deletion audit for this shop.' });
+        return;
+      }
+    } else if (!(await isPlatformAdmin(authUser))) {
+      res.status(403).json({ error: 'Platform admin access required for global deletion audit.' });
+      return;
+    }
     const audits = readJsonStore<DeletionAuditEntry[]>(DELETION_AUDIT_PATH, []);
     const filtered = shopId ? audits.filter((a) => a.shopId === shopId) : audits;
     res.json({ entries: filtered.slice(0, 100) });
@@ -756,16 +914,45 @@ async function startServer() {
       estimatedAmountInr = 0,
     } = body;
 
-    if (!shopId || !customerName || !Array.isArray(files) || files.length === 0) {
-      res.status(400).json({ error: 'shopId, customerName, and at least one uploaded file are required.' });
+    const guestSessionId = extractGuestSessionId(req);
+    if (!shopId || !isValidResourceId(String(shopId)) || !customerName || !Array.isArray(files) || files.length === 0) {
+      res.status(400).json({ error: 'Valid shopId, customerName, and at least one uploaded file are required.' });
+      return;
+    }
+    if (!guestSessionId) {
+      res.status(401).json({ error: 'Valid upload session is required to submit a guest order.' });
       return;
     }
 
     const orders = readJsonStore<Record<string, GuestOrderRecord>>(GUEST_ORDERS_PATH, {});
+    const storedFiles = readJsonStore<Record<string, StoredFileMeta>>(FILES_META_PATH, {});
 
-    // Prevent duplicate submissions from double clicks
-    if (idempotencyKey) {
-      const existing = Object.values(orders).find((o) => o.idempotencyKey === String(idempotencyKey) && o.shopId === shopId);
+    // Verify every referenced file belongs to this shop, this guest upload session, and is still unlocked
+    for (const f of files as Array<{ storageFileId?: string }>) {
+      const fid = String(f.storageFileId || '');
+      const meta = storedFiles[fid];
+      if (
+        !meta ||
+        meta.shopId !== shopId ||
+        !meta.isGuest ||
+        meta.retentionState !== 'UPLOAD_SESSION' ||
+        meta.deletionStatus === 'DELETED' ||
+        !safeEqualStrings(meta.customerId, `guest_${guestSessionId}`)
+      ) {
+        res.status(403).json({ error: 'One or more uploaded files could not be verified for this upload session.' });
+        return;
+      }
+    }
+
+    // Prevent duplicate submissions from double clicks (scoped to same guest session)
+    if (idempotencyKey && String(idempotencyKey).length >= 8) {
+      const existing = Object.values(orders).find(
+        (o) =>
+          o.idempotencyKey &&
+          safeEqualStrings(o.idempotencyKey, String(idempotencyKey)) &&
+          o.shopId === shopId &&
+          safeEqualStrings(o.customerId, `guest_${guestSessionId}`)
+      );
       if (existing) {
         res.status(200).json({ order: existing, deduplicated: true });
         return;
@@ -788,7 +975,7 @@ async function startServer() {
       shopId: String(shopId),
       shopName: String(shopName || 'QRPrint Shop'),
       shopSlug: String(shopSlug || ''),
-      customerId: `guest_${crypto.randomBytes(6).toString('hex')}`,
+      customerId: `guest_${guestSessionId}`,
       customerName: String(customerName).slice(0, 120),
       customerPhone: String(customerPhone).slice(0, 20),
       customerEmail: String(customerEmail).slice(0, 180),
@@ -839,8 +1026,7 @@ async function startServer() {
     orders[orderId] = record;
     writeJsonStore(GUEST_ORDERS_PATH, orders);
 
-    // Lock files to ORDER_ACTIVE
-    const storedFiles = readJsonStore<Record<string, StoredFileMeta>>(FILES_META_PATH, {});
+    // Lock verified files to ORDER_ACTIVE
     for (const f of record.files) {
       if (f.storageFileId && storedFiles[f.storageFileId]) {
         storedFiles[f.storageFileId].retentionState = 'ORDER_ACTIVE';
@@ -856,12 +1042,12 @@ async function startServer() {
 
   app.get('/api/orders/track/:trackingToken', rateLimit(120, 60000), (req, res) => {
     const token = String(req.params.trackingToken || '').trim();
-    if (!token || token.length < 16) {
+    if (!token || token.length < 32) {
       res.status(400).json({ error: 'Invalid tracking token.' });
       return;
     }
     const orders = readJsonStore<Record<string, GuestOrderRecord>>(GUEST_ORDERS_PATH, {});
-    const found = Object.values(orders).find((o) => o.trackingToken === token);
+    const found = Object.values(orders).find((o) => safeEqualStrings(o.trackingToken, token));
     if (!found) {
       res.status(404).json({ error: 'No order found for this tracking link.' });
       return;
@@ -877,8 +1063,12 @@ async function startServer() {
 
   app.post('/api/orders/track/:trackingToken/cancel', rateLimit(30, 60000), (req, res) => {
     const token = String(req.params.trackingToken || '').trim();
+    if (!token || token.length < 32) {
+      res.status(400).json({ error: 'Invalid tracking token.' });
+      return;
+    }
     const orders = readJsonStore<Record<string, GuestOrderRecord>>(GUEST_ORDERS_PATH, {});
-    const found = Object.values(orders).find((o) => o.trackingToken === token);
+    const found = Object.values(orders).find((o) => safeEqualStrings(o.trackingToken, token));
     if (!found) {
       res.status(404).json({ error: 'Order not found.' });
       return;
@@ -921,6 +1111,10 @@ async function startServer() {
       return;
     }
     const shopId = String(req.params.shopId || '');
+    if (!(await isAuthorizedForShop(authUser, shopId))) {
+      res.status(403).json({ error: 'Not authorized to view orders for this shop.' });
+      return;
+    }
     const orders = readJsonStore<Record<string, GuestOrderRecord>>(GUEST_ORDERS_PATH, {});
     const shopOrders = Object.values(orders)
       .filter((o) => o.shopId === shopId)
@@ -935,6 +1129,10 @@ async function startServer() {
       return;
     }
     const { shopId, orderId } = req.params;
+    if (!(await isAuthorizedForShop(authUser, shopId))) {
+      res.status(403).json({ error: 'Not authorized to update orders for this shop.' });
+      return;
+    }
     const orders = readJsonStore<Record<string, GuestOrderRecord>>(GUEST_ORDERS_PATH, {});
     const order = orders[orderId];
     if (!order || order.shopId !== shopId) {
@@ -1136,10 +1334,21 @@ async function startServer() {
     }
     const apiKey = process.env.RESEND_API_KEY;
     const fromEmail = process.env.RESEND_FROM_EMAIL || 'notifications@qrprint.in';
-    const { to, subject, html } = req.body || {};
+    const { to, subject, html, shopId } = req.body || {};
 
     if (!to || !subject || !html) {
       res.status(400).json({ error: 'to, subject, and html are required.' });
+      return;
+    }
+    if (typeof to !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim())) {
+      res.status(400).json({ error: 'Valid recipient email address is required.' });
+      return;
+    }
+    const authorizedSender = shopId
+      ? await isAuthorizedForShop(authUser, String(shopId))
+      : await isPlatformAdmin(authUser);
+    if (!authorizedSender) {
+      res.status(403).json({ error: 'Not authorized to dispatch platform email notifications.' });
       return;
     }
 

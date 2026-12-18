@@ -54,7 +54,11 @@ export function ShopFilesSection({
       const token = await getIdToken();
       const res = await fetch('/api/files/purge-expired', {
         method: 'POST',
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ shopId: shop.id }),
       });
       const data = await res.json();
       setPurgeMsg(`Verified cleanup ran: ${data.purgedCount ?? 0} expired file(s) permanently purged.`);

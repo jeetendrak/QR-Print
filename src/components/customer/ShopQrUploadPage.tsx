@@ -65,8 +65,14 @@ interface UploadedFileDraft extends PrintItemConfig {
 export function ShopQrUploadPage({ slug }: { slug: string }) {
   const { firebaseUser, profile, platformSettings, plans, getIdToken, signInWithGoogle } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [guestSessionId] = useState(() => `gs_${Math.random().toString(36).slice(2, 10)}`);
-  const [idempotencyKey] = useState(() => `idem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  const [guestSessionId] = useState(() => {
+    const raw =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
+    return `gs_${raw}`;
+  });
+  const [idempotencyKey] = useState(() => `idem_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`);
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [pricing, setPricing] = useState<ShopPricing | null>(null);
@@ -298,7 +304,14 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
   const removeFile = async (draft: UploadedFileDraft) => {
     setFiles((prev) => prev.filter((f) => f.localId !== draft.localId));
     if (draft.storageFileId) {
-      await fetch(`/api/files/${encodeURIComponent(draft.storageFileId)}`, { method: 'DELETE' }).catch(() => {});
+      const token = await getIdToken();
+      await fetch(`/api/files/${encodeURIComponent(draft.storageFileId)}`, {
+        method: 'DELETE',
+        headers: {
+          'x-guest-session-id': guestSessionId,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      }).catch(() => {});
     }
   };
 
@@ -370,9 +383,13 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
         // Guest order submission via Express server
         const res = await fetch('/api/orders/guest', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-guest-session-id': guestSessionId,
+          },
           body: JSON.stringify({
             idempotencyKey,
+            guestSessionId,
             shopId: shop.id,
             shopName: shop.shopName,
             shopSlug: shop.slug,
@@ -543,14 +560,20 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
         });
 
         // Lock private files on backend
+        const token = await getIdToken();
         await fetch('/api/files/lock-order', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            'x-guest-session-id': guestSessionId,
+          },
           body: JSON.stringify({
             fileIds: readyFiles.map((f) => f.storageFileId),
             orderId,
             shopId: shop.id,
             trackingToken,
+            guestSessionId,
           }),
         });
 
