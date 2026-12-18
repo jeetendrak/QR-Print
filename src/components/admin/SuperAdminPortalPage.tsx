@@ -767,14 +767,14 @@ export function SuperAdminPortalPage() {
                         code: (planCode || id).toUpperCase(),
                         name: planName.trim(),
                         tagline: 'Custom admin plan tier',
-                        monthlyPriceInr: Number(planMonthly) || 0,
-                        annualPriceInr: Number(planAnnual) || 0,
+                        monthlyPriceInr: Math.max(0, Number(planMonthly) || 0),
+                        annualPriceInr: Math.max(0, Number(planAnnual) || 0),
                         trialDays: 14,
                         gracePeriodDays: 5,
-                        monthlyOrderLimit: Number(planOrders) || 500,
-                        storageLimitMb: Number(planStorageMb) || 2048,
-                        qrLimit: Number(planQr) || 3,
-                        staffLimit: Number(planStaff) || 2,
+                        monthlyOrderLimit: Math.max(1, Number(planOrders) || 500),
+                        storageLimitMb: Math.max(1, Number(planStorageMb) || 2048),
+                        qrLimit: Math.max(1, Number(planQr) || 3),
+                        staffLimit: Math.max(0, Number(planStaff) || 2),
                         branchLimit: 2,
                         customBranding: true,
                         advancedAnalytics: true,
@@ -787,18 +787,130 @@ export function SuperAdminPortalPage() {
                       setPlanCode('');
                       await loadAdminWorkspace();
                     }}
-                    className="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-2 sm:grid-cols-4 gap-3"
+                    className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
                   >
-                    <input type="text" required value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Plan Name" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input type="text" required value={planCode} onChange={(e) => setPlanCode(e.target.value)} placeholder="Code (e.g. PRO)" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input type="number" value={planMonthly} onChange={(e) => setPlanMonthly(e.target.value)} placeholder="Monthly ₹" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input type="number" value={planAnnual} onChange={(e) => setPlanAnnual(e.target.value)} placeholder="Annual ₹" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input type="number" value={planOrders} onChange={(e) => setPlanOrders(e.target.value)} placeholder="Orders Limit" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input type="number" value={planStorageMb} onChange={(e) => setPlanStorageMb(e.target.value)} placeholder="Storage MB" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input type="number" value={planQr} onChange={(e) => setPlanQr(e.target.value)} placeholder="QR Limit" className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <div className="flex gap-2">
-                      <input type="number" value={planStaff} onChange={(e) => setPlanStaff(e.target.value)} placeholder="Staff" className="w-20 rounded-lg border border-slate-300 px-2 py-2 text-xs" />
-                      <button type="submit" className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white cursor-pointer">
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Create or Update Plan Tier
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div>
+                        <label htmlFor="plan-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Plan Name *
+                        </label>
+                        <input
+                          id="plan-name"
+                          type="text"
+                          required
+                          value={planName}
+                          onChange={(e) => setPlanName(e.target.value)}
+                          placeholder="e.g. Growth Plan"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-code" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Plan Code *
+                        </label>
+                        <input
+                          id="plan-code"
+                          type="text"
+                          required
+                          value={planCode}
+                          onChange={(e) => setPlanCode(e.target.value)}
+                          placeholder="e.g. PRO"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs uppercase focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-monthly" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Monthly Price (INR ₹)
+                        </label>
+                        <input
+                          id="plan-monthly"
+                          type="number"
+                          min="0"
+                          value={planMonthly}
+                          onChange={(e) => setPlanMonthly(e.target.value)}
+                          placeholder="499"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-annual" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Annual Price (INR ₹)
+                        </label>
+                        <input
+                          id="plan-annual"
+                          type="number"
+                          min="0"
+                          value={planAnnual}
+                          onChange={(e) => setPlanAnnual(e.target.value)}
+                          placeholder="4990"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-orders" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Monthly Order Limit
+                        </label>
+                        <input
+                          id="plan-orders"
+                          type="number"
+                          min="1"
+                          value={planOrders}
+                          onChange={(e) => setPlanOrders(e.target.value)}
+                          placeholder="1000"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-storage" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Storage Limit (MB)
+                        </label>
+                        <input
+                          id="plan-storage"
+                          type="number"
+                          min="1"
+                          value={planStorageMb}
+                          onChange={(e) => setPlanStorageMb(e.target.value)}
+                          placeholder="5120"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-qr" className="block text-xs font-semibold text-slate-700 mb-1">
+                          QR Code Limit
+                        </label>
+                        <input
+                          id="plan-qr"
+                          type="number"
+                          min="1"
+                          value={planQr}
+                          onChange={(e) => setPlanQr(e.target.value)}
+                          placeholder="5"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="plan-staff" className="block text-xs font-semibold text-slate-700 mb-1">
+                          Staff Member Limit
+                        </label>
+                        <input
+                          id="plan-staff"
+                          type="number"
+                          min="0"
+                          value={planStaff}
+                          onChange={(e) => setPlanStaff(e.target.value)}
+                          placeholder="4"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num focus:border-emerald-700 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end pt-1 border-t border-slate-100">
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors cursor-pointer"
+                      >
                         Save Plan
                       </button>
                     </div>
