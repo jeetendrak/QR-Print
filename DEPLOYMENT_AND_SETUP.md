@@ -39,6 +39,21 @@ npm start
 (`npm start` runs `NODE_ENV=production tsx server.ts` on `PORT`.)
 
 ### GitHub & Vercel (Frontend + API) or Hostinger VPS / Node.js
+- For Vercel deployments using the **QR-Print (`qr-print-007`)** Firebase project:
+  1. In **Vercel → Project Settings → Environment Variables**, add:
+     - `VITE_FIREBASE_API_KEY` *(from Firebase Console → QR-Print → Project Settings → Your apps → Web app)*
+     - `VITE_FIREBASE_AUTH_DOMAIN` = `qr-print-007.firebaseapp.com`
+     - `VITE_FIREBASE_PROJECT_ID` = `qr-print-007`
+     - `VITE_FIREBASE_STORAGE_BUCKET` = `qr-print-007.firebasestorage.app`
+     - `VITE_FIREBASE_MESSAGING_SENDER_ID` *(from Web app config)*
+     - `VITE_FIREBASE_APP_ID` *(from Web app config)*
+     - `VITE_FIREBASE_DATABASE_ID` = `ai-studio-eee27fc9-58d4-4a63-a771-ed90005c6db3`
+     - `FIREBASE_PROJECT_ID` = `qr-print-007`
+     - `FIREBASE_DATABASE_ID` = `ai-studio-eee27fc9-58d4-4a63-a771-ed90005c6db3`
+  2. In **Firebase Console → QR-Print (`qr-print-007`) → Authentication → Settings → Authorized domains**, add your Vercel domain (e.g. `qr-print-ashy.vercel.app`) and custom domain.
+  3. Enable **Google** sign-in provider under **Authentication → Sign-in method** in `qr-print-007`.
+  4. Publish `firestore.rules` to database `ai-studio-eee27fc9-58d4-4a63-a771-ed90005c6db3` (via Firebase Console Rules tab or Firebase CLI).
+  5. Trigger a **Redeploy** in Vercel so Vite bakes the `VITE_FIREBASE_*` variables into the client bundle.
 - Ensure persistent disk volume or external object storage is mounted at `./storage/uploads/` when running `server.ts` on Hostinger VPS / Cloud Run / Render so private uploaded files and background expiry cleanup work across restarts.
 - Configure HTTPS (`https://qrprint.in`), set `APP_URL=https://qrprint.in`, and whitelist your domain in Firebase Auth Authorized Domains and Google Cloud Console API key HTTP referrer restrictions.
 
