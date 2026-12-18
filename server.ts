@@ -15,27 +15,36 @@ const PORT = Number(process.env.PORT || 3000);
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const APP_URL = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 
-// Read Firebase projectId & databaseId from env vars first, falling back to local firebase-applet-config.json
-const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-let firebaseProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || '';
-let firebaseDatabaseId = process.env.FIREBASE_DATABASE_ID || process.env.VITE_FIREBASE_DATABASE_ID || '';
-if ((!firebaseProjectId || !firebaseDatabaseId) && fs.existsSync(firebaseConfigPath)) {
-  try {
-    const cfg = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf-8'));
-    if (!firebaseProjectId) firebaseProjectId = cfg.projectId || '';
-    if (!firebaseDatabaseId) firebaseDatabaseId = cfg.firestoreDatabaseId || '';
-  } catch (err) {
-    console.error('Failed to parse firebase-applet-config.json:', err);
-  }
-}
-if (!firebaseDatabaseId) firebaseDatabaseId = '(default)';
+// QR-Print must use its own explicitly configured Firebase project and database.
+// No local firebase-applet-config.json fallback is permitted.
+const REQUIRED_FIREBASE_PROJECT_ID = 'qr-print-007';
+const REQUIRED_FIRESTORE_DATABASE_ID = 'ai-studio-eee27fc9-58d4-4a63-a771-ed90005c6db3';
 
-if (firebaseProjectId && firebaseProjectId !== 'remixed-project-id') {
+const firebaseProjectId = (
+  process.env.FIREBASE_PROJECT_ID ||
+  process.env.VITE_FIREBASE_PROJECT_ID ||
+  ''
+).trim();
+
+const firebaseDatabaseId = (
+  process.env.FIREBASE_DATABASE_ID ||
+  process.env.VITE_FIREBASE_DATABASE_ID ||
+  ''
+).trim();
+
+const firebaseConfigured =
+  firebaseProjectId === REQUIRED_FIREBASE_PROJECT_ID &&
+  firebaseDatabaseId === REQUIRED_FIRESTORE_DATABASE_ID;
+
+if (firebaseConfigured) {
   if (!getAdminApps().length) {
     initAdminApp({ projectId: firebaseProjectId });
   }
+} else {
+  console.error(
+    'Firebase not initialized: QR-Print requires project qr-print-007 and its configured Firestore database ID.'
+  );
 }
-
 // Signing secret with in-memory fallback (never hardcoded or persisted)
 const SIGNING_SECRET = process.env.FILE_SIGNING_SECRET || crypto.randomBytes(32).toString('hex');
 
@@ -314,7 +323,7 @@ async function verifyBearerUser(req: Request): Promise<VerifiedAuthUser | null> 
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const idToken = authHeader.slice(7).trim();
-  if (!idToken || !firebaseProjectId) return null;
+  if (!idToken || !firebaseConfigured) return null;
   try {
     const decoded = await getAdminAuth(getAdminApp()).verifyIdToken(idToken);
     if (!decoded.uid || !decoded.email_verified) return null;
@@ -334,10 +343,10 @@ async function fetchFirestoreDocAsUser(
   docId: string,
   idToken: string
 ): Promise<Record<string, { stringValue?: string }> | null> {
-  if (!firebaseProjectId || !isValidResourceId(collection) || !/^[a-zA-Z0-9_-]{1,256}$/.test(docId)) {
+  if (!firebaseConfigured || !isValidResourceId(collection) || !/^[a-zA-Z0-9_-]{1,256}$/.test(docId)) {
     return null;
   }
-  const dbSegment = encodeURIComponent(firebaseDatabaseId || '(default)');
+  const dbSegment = encodeURIComponent(firebaseDatabaseId);
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseProjectId)}/databases/${dbSegment}/documents/${collection}/${encodeURIComponent(docId)}`;
   try {
     const res = await fetch(url, {
@@ -496,7 +505,7 @@ async function startServer() {
       googleMapsConfigured: Boolean(process.env.VITE_GOOGLE_MAPS_API_KEY),
       whatsappConfigured: Boolean(process.env.WHATSAPP_API_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
       smsConfigured: Boolean(process.env.SMS_PROVIDER_API_KEY),
-      firebaseConfigured: Boolean(firebaseProjectId && firebaseProjectId !== 'remixed-project-id'),
+      firebaseConfigured,
     });
   });
 
@@ -1215,7 +1224,7 @@ async function startServer() {
     const { amountInr, receipt, notes = {} } = req.body || {};
     const amountPaise = Math.round(Number(amountInr) * 100);
     if (!amountPaise || amountPaise < 100) {
-      res.status(400).json({ error: 'Minimum payable amount is ₹1.00 (100 paise).' });
+      res.status(400).json({ error: 'Minimum payable amount is â‚¹1.00 (100 paise).' });
       return;
     }
 

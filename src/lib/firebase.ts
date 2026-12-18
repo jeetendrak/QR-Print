@@ -3,49 +3,45 @@ import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer, type Firestore } from 'firebase/firestore';
 
 type AppletFirebaseConfig = FirebaseOptions & {
-  firestoreDatabaseId?: string;
+  firestoreDatabaseId: string;
 };
 
-const localConfigModules = import.meta.glob<AppletFirebaseConfig & { default?: AppletFirebaseConfig }>(
-  '../../firebase-applet-config.json',
-  { eager: true }
-);
-const rawLocalModule = Object.values(localConfigModules)[0];
-const localConfig = rawLocalModule?.default ?? rawLocalModule;
+const REQUIRED_FIREBASE_PROJECT_ID = 'qr-print-007';
+const REQUIRED_FIRESTORE_DATABASE_ID = 'ai-studio-eee27fc9-58d4-4a63-a771-ed90005c6db3';
 
-const cleanEnv = (value: string | undefined): string => (typeof value === 'string' ? value.trim() : '');
+const cleanEnv = (value: string | undefined): string =>
+  typeof value === 'string' ? value.trim() : '';
 
 const firebaseConfig: AppletFirebaseConfig = {
-  apiKey: cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY) || localConfig?.apiKey || '',
-  authDomain: cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || localConfig?.authDomain || '',
-  projectId: cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) || localConfig?.projectId || '',
-  storageBucket: cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) || localConfig?.storageBucket || '',
-  messagingSenderId:
-    cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) || localConfig?.messagingSenderId || '',
-  appId: cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID) || localConfig?.appId || '',
-  measurementId:
-    cleanEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) || localConfig?.measurementId || undefined,
-  firestoreDatabaseId:
-    cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) || localConfig?.firestoreDatabaseId || '(default)',
+  apiKey: cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY),
+  authDomain: cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+  projectId: cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID),
+  storageBucket: cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+  appId: cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID),
+  measurementId: cleanEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) || undefined,
+  firestoreDatabaseId: cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID),
 };
 
-const firestoreDatabaseId: string =
-  cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) || localConfig?.firestoreDatabaseId || '(default)';
-
+const firestoreDatabaseId = firebaseConfig.firestoreDatabaseId;
 export const missingFirebaseEnvVars: string[] = [
   !firebaseConfig.apiKey ? 'VITE_FIREBASE_API_KEY' : '',
   !firebaseConfig.authDomain ? 'VITE_FIREBASE_AUTH_DOMAIN' : '',
-  !firebaseConfig.projectId || firebaseConfig.projectId === 'remixed-project-id'
-    ? 'VITE_FIREBASE_PROJECT_ID'
+  firebaseConfig.projectId !== REQUIRED_FIREBASE_PROJECT_ID
+    ? 'VITE_FIREBASE_PROJECT_ID (must match qr-print-007)'
     : '',
   !firebaseConfig.appId ? 'VITE_FIREBASE_APP_ID' : '',
+  firestoreDatabaseId !== REQUIRED_FIRESTORE_DATABASE_ID
+    ? 'VITE_FIREBASE_DATABASE_ID (must match the configured QR-Print Firestore database)'
+    : '',
 ].filter(Boolean);
 
 export const isFirebaseConfigured: boolean = Boolean(
   firebaseConfig.apiKey &&
-    firebaseConfig.projectId &&
-    firebaseConfig.projectId !== 'remixed-project-id' &&
-    firebaseConfig.appId
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId === REQUIRED_FIREBASE_PROJECT_ID &&
+    firebaseConfig.appId &&
+    firestoreDatabaseId === REQUIRED_FIRESTORE_DATABASE_ID
 );
 
 let app: FirebaseApp | null = null;
@@ -145,7 +141,7 @@ export async function testFirebaseConnection(): Promise<boolean> {
 }
 
 export function formatTimestamp(value: unknown): string {
-  if (!value) return '—';
+  if (!value) return 'â€”';
   if (typeof value === 'string') {
     const d = new Date(value);
     if (!Number.isNaN(d.getTime())) {
