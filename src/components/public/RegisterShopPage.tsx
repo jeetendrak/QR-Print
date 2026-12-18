@@ -13,6 +13,8 @@ import {
 import { BrandBadge, BrandLogo } from '../BrandLogo';
 import { useAuth } from '../../contexts/AuthContext';
 import {
+  activeFirebaseDatabaseId,
+  activeFirebaseProjectId,
   db,
   generateId,
   handleFirestoreError,
@@ -204,7 +206,7 @@ export function RegisterShopPage() {
           }
         }
       } catch {
-        // Fall back to cached settings if unreachable
+        // If global settings cannot be read, default non-admin creation to PENDING? Keep cached value so rules match.
       }
 
       const approvalStatus = requireApproval && !isAdmin ? 'PENDING' : 'APPROVED';
@@ -369,7 +371,18 @@ export function RegisterShopPage() {
     } catch (err) {
       const info = handleFirestoreError(err, currentOp, currentPath);
       const collectionLabel = currentPath.split('/')[0];
-      showError(`Could not complete registration (${collectionLabel}): ${info.error}`);
+      const lowerErr = info.error.toLowerCase();
+      if (lowerErr.includes('permission') && !firebaseUser.emailVerified) {
+        showError(
+          'Your Google account email is not verified. Please sign in with a verified Google account to register a shop.'
+        );
+      } else if (lowerErr.includes('permission')) {
+        showError(
+          `Could not complete registration (${collectionLabel}): Missing or insufficient permissions on project "${activeFirebaseProjectId}" (database "${activeFirebaseDatabaseId}"). Make sure the latest firestore.rules are published to that exact database.`
+        );
+      } else {
+        showError(`Could not complete registration (${collectionLabel}): ${info.error}`);
+      }
     } finally {
       setSubmitting(false);
     }

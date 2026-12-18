@@ -96,6 +96,9 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export const activeFirebaseProjectId: string = firebaseConfig.projectId || '';
+export const activeFirebaseDatabaseId: string = firestoreDatabaseId;
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
@@ -121,7 +124,14 @@ export function handleFirestoreError(
     operationType,
     path,
   };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
+  console.error(
+    'Firestore Error:',
+    JSON.stringify({
+      ...errInfo,
+      projectId: activeFirebaseProjectId,
+      databaseId: activeFirebaseDatabaseId,
+    })
+  );
   return errInfo;
 }
 
