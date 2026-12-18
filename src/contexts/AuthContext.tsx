@@ -14,9 +14,11 @@ import {
 import {
   auth,
   db,
+  firebaseInitError,
   googleProvider,
   handleFirestoreError,
   isFirebaseConfigured,
+  missingFirebaseEnvVars,
   OperationType,
   testFirebaseConnection,
 } from '../lib/firebase';
@@ -265,7 +267,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(
     async (preferredRole: 'CUSTOMER' | 'SHOP_OWNER' = 'CUSTOMER'): Promise<UserProfile | null> => {
       if (!isFirebaseConfigured || !auth) {
-        setAuthError('Firebase environment variables (VITE_FIREBASE_*) are not configured on this deployment yet.');
+        if (firebaseInitError) {
+          setAuthError(`Firebase failed to initialize: ${firebaseInitError}`);
+        } else {
+          const missingList =
+            missingFirebaseEnvVars.length > 0
+              ? missingFirebaseEnvVars.join(', ')
+              : 'VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID';
+          setAuthError(
+            `Sign-in is not configured on this deployment yet. Missing environment variables: ${missingList}. Add them in your hosting provider's Environment Variables (e.g. Vercel → Settings → Environment Variables) and redeploy.`
+          );
+        }
         return null;
       }
       setSigningIn(true);

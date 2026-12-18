@@ -6,27 +6,40 @@ type AppletFirebaseConfig = FirebaseOptions & {
   firestoreDatabaseId?: string;
 };
 
-const localConfigModules = import.meta.glob<{ default: AppletFirebaseConfig }>(
+const localConfigModules = import.meta.glob<AppletFirebaseConfig & { default?: AppletFirebaseConfig }>(
   '../../firebase-applet-config.json',
   { eager: true }
 );
-const localConfig = Object.values(localConfigModules)[0]?.default;
+const rawLocalModule = Object.values(localConfigModules)[0];
+const localConfig = rawLocalModule?.default ?? rawLocalModule;
+
+const cleanEnv = (value: string | undefined): string => (typeof value === 'string' ? value.trim() : '');
 
 const firebaseConfig: AppletFirebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || localConfig?.apiKey || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || localConfig?.authDomain || '',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || localConfig?.projectId || '',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || localConfig?.storageBucket || '',
+  apiKey: cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY) || localConfig?.apiKey || '',
+  authDomain: cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN) || localConfig?.authDomain || '',
+  projectId: cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID) || localConfig?.projectId || '',
+  storageBucket: cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET) || localConfig?.storageBucket || '',
   messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || localConfig?.messagingSenderId || '',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || localConfig?.appId || '',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || localConfig?.measurementId || undefined,
+    cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) || localConfig?.messagingSenderId || '',
+  appId: cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID) || localConfig?.appId || '',
+  measurementId:
+    cleanEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID) || localConfig?.measurementId || undefined,
   firestoreDatabaseId:
-    import.meta.env.VITE_FIREBASE_DATABASE_ID || localConfig?.firestoreDatabaseId || '(default)',
+    cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) || localConfig?.firestoreDatabaseId || '(default)',
 };
 
 const firestoreDatabaseId: string =
-  import.meta.env.VITE_FIREBASE_DATABASE_ID || localConfig?.firestoreDatabaseId || '(default)';
+  cleanEnv(import.meta.env.VITE_FIREBASE_DATABASE_ID) || localConfig?.firestoreDatabaseId || '(default)';
+
+export const missingFirebaseEnvVars: string[] = [
+  !firebaseConfig.apiKey ? 'VITE_FIREBASE_API_KEY' : '',
+  !firebaseConfig.authDomain ? 'VITE_FIREBASE_AUTH_DOMAIN' : '',
+  !firebaseConfig.projectId || firebaseConfig.projectId === 'remixed-project-id'
+    ? 'VITE_FIREBASE_PROJECT_ID'
+    : '',
+  !firebaseConfig.appId ? 'VITE_FIREBASE_APP_ID' : '',
+].filter(Boolean);
 
 export const isFirebaseConfigured: boolean = Boolean(
   firebaseConfig.apiKey &&
@@ -38,6 +51,7 @@ export const isFirebaseConfigured: boolean = Boolean(
 let app: FirebaseApp | null = null;
 let initializedDb: Firestore | null = null;
 let initializedAuth: Auth | null = null;
+export let firebaseInitError: string | null = null;
 
 if (isFirebaseConfigured) {
   try {
@@ -45,6 +59,7 @@ if (isFirebaseConfigured) {
     initializedDb = getFirestore(app, firestoreDatabaseId);
     initializedAuth = getAuth(app);
   } catch (err) {
+    firebaseInitError = err instanceof Error ? err.message : String(err);
     console.error('Firebase initialization failed; running in UI-only fallback mode:', err);
     app = null;
     initializedDb = null;
