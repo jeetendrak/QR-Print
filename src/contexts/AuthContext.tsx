@@ -11,7 +11,15 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType, testFirebaseConnection } from '../lib/firebase';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  isFirebaseConfigured,
+  OperationType,
+  testFirebaseConnection,
+} from '../lib/firebase';
 import type { AdminRecord, PlatformSetting, Shop, ShopStaff, SubscriptionPlan, UserProfile } from '../types/qrprint';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS } from '../lib/plans';
 
@@ -68,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadPublicConfig = useCallback(async () => {
+    if (!isFirebaseConfigured || !db) return;
     try {
       const settingsSnap = await getDoc(doc(db, 'platformSettings', 'global'));
       if (settingsSnap.exists()) {
@@ -229,6 +238,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setAuthReady(true);
+      return;
+    }
+
     void testFirebaseConnection();
     void loadPublicConfig();
 
@@ -250,6 +264,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = useCallback(
     async (preferredRole: 'CUSTOMER' | 'SHOP_OWNER' = 'CUSTOMER'): Promise<UserProfile | null> => {
+      if (!isFirebaseConfigured || !auth) {
+        setAuthError('Firebase environment variables (VITE_FIREBASE_*) are not configured on this deployment yet.');
+        return null;
+      }
       setSigningIn(true);
       setAuthError(null);
       try {
@@ -268,6 +286,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    if (!isFirebaseConfigured || !auth) return;
     await signOut(auth);
     setProfile(null);
     setAdminRecord(null);
@@ -277,13 +296,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshAccountData = useCallback(async () => {
     await loadPublicConfig();
-    if (auth.currentUser) {
+    if (isFirebaseConfigured && auth?.currentUser) {
       await syncUserWorkspace(auth.currentUser);
     }
   }, [loadPublicConfig, syncUserWorkspace]);
 
   const getIdToken = useCallback(async () => {
-    if (!auth.currentUser) return null;
+    if (!isFirebaseConfigured || !auth?.currentUser) return null;
     return auth.currentUser.getIdToken();
   }, []);
 

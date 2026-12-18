@@ -21,7 +21,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { db, generateId, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { db, generateId, handleFirestoreError, isFirebaseConfigured, OperationType } from '../../lib/firebase';
 import { navigateTo } from '../../lib/router';
 import type { ReviewRecord, Shop } from '../../types/qrprint';
 
@@ -121,6 +121,10 @@ export function FindShopsPage() {
   const [savingReview, setSavingReview] = useState(false);
 
   const loadShops = useCallback(async () => {
+    if (!isFirebaseConfigured || !db) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const q = query(

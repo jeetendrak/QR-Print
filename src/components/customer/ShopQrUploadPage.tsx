@@ -29,7 +29,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { db, generateId, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { db, generateId, handleFirestoreError, isFirebaseConfigured, OperationType } from '../../lib/firebase';
 import { resolveShopEntitlements } from '../../lib/plans';
 import {
   calculateOrderPriceSummary,
@@ -127,6 +127,11 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
 
   useEffect(() => {
     const load = async () => {
+      if (!isFirebaseConfigured || !db) {
+        setLoadError('Database configuration is missing on this deployment. Add VITE_FIREBASE_* environment variables and redeploy.');
+        setLoadingShop(false);
+        return;
+      }
       setLoadingShop(true);
       setLoadError(null);
       try {
