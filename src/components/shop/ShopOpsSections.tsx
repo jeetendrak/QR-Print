@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
@@ -11,11 +11,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { BrandBadge, BrandLogo } from '../BrandLogo';
 import { useAuth } from '../../contexts/AuthContext';
 import { db, formatTimestamp, generateId, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { formatInr, getDefaultShopPricing } from '../../lib/pricing';
 import {
   downloadPrintableQrPosterPdf,
+  generateBrandedStandeePngDataUrl,
   generateQrPngDataUrl,
   generateQrSvgString,
   getShopPublicUrl,
@@ -330,15 +332,38 @@ export function ShopQrSection({
     await onRefresh();
   };
 
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const qr of qrCodes) {
+        const url = `${getShopPublicUrl(shop.slug)}?qr=${qr.id}`;
+        next[qr.id] = await generateQrPngDataUrl(url, 360, true);
+      }
+      if (active) setPreviewUrls(next);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [qrCodes, shop.slug]);
+
+  const downloadStandeePng = async (qr: QRCodeRecord) => {
+    const url = `${getShopPublicUrl(shop.slug)}?qr=${qr.id}`;
+    const standee = await generateBrandedStandeePngDataUrl(shop, url, qr.label);
+    triggerDownload(standee, `${shop.slug}-${qr.label.toLowerCase().replace(/\s+/g, '-')}-standee.png`);
+  };
+
   const downloadPng = async (qr: QRCodeRecord) => {
     const url = `${getShopPublicUrl(shop.slug)}?qr=${qr.id}`;
-    const png = await generateQrPngDataUrl(url, 600);
+    const png = await generateQrPngDataUrl(url, 800, true);
     triggerDownload(png, `${shop.slug}-${qr.label.toLowerCase().replace(/\s+/g, '-')}.png`);
   };
 
   const downloadSvg = async (qr: QRCodeRecord) => {
     const url = `${getShopPublicUrl(shop.slug)}?qr=${qr.id}`;
-    const svg = await generateQrSvgString(url);
+    const svg = await generateQrSvgString(url, true);
     const blob = new Blob([svg], { type: 'image/svg+xml' });
     triggerDownload(blob, `${shop.slug}-${qr.label.toLowerCase().replace(/\s+/g, '-')}.svg`);
   };
@@ -383,7 +408,7 @@ export function ShopQrSection({
         </form>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {qrCodes.map((qr) => (
           <div key={qr.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -408,28 +433,59 @@ export function ShopQrSection({
                 {qr.isActive ? 'Disable QR' : 'Enable QR'}
               </button>
             </div>
+
+            {/* Branded printable standee preview */}
+            <div className="rounded-xl border border-emerald-200 bg-[#F6FBF9] p-4 flex flex-col items-center text-center gap-2">
+              <BrandLogo size="sm" />
+              <p className="text-xs font-bold text-[#0B1528]">{shop.shopName} · {qr.label}</p>
+              {previewUrls[qr.id] ? (
+                <img
+                  src={previewUrls[qr.id]}
+                  alt={`Branded QR for ${qr.label}`}
+                  className="h-40 w-40 rounded-lg border border-emerald-100 bg-white p-1.5 shadow-sm"
+                />
+              ) : (
+                <div className="h-40 w-40 rounded-lg border border-emerald-100 bg-white flex items-center justify-center text-xs text-slate-400">
+                  Generating QR...
+                </div>
+              )}
+              <p className="text-[11px] font-bold text-emerald-700">Scan to Send Files for Print</p>
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-600 pt-1 border-t border-emerald-100/80 w-full justify-center">
+                <BrandBadge size={16} />
+                <span>Powered by QRPrint</span>
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void downloadPrintableQrPosterPdf(shop, qr.label)}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>A4 Poster (PDF)</span>
               </button>
               <button
                 type="button"
+                onClick={() => void downloadStandeePng(qr)}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Standee (PNG)</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => void downloadPng(qr)}
                 className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                PNG
+                QR PNG
               </button>
               <button
                 type="button"
                 onClick={() => void downloadSvg(qr)}
                 className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                SVG
+                QR SVG
               </button>
             </div>
           </div>

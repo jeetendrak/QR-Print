@@ -98,9 +98,17 @@ export function PublicFooter() {
           </div>
         </div>
 
-        <div className="mt-10 border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <div className="mt-10 border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <span>© {new Date().getFullYear()} QRPrint. All rights reserved.</span>
-          <span>Encrypted uploads · Automatic expiry purge · Multi-tenant shop isolation</span>
+          <span className="inline-flex items-center gap-2 font-semibold text-slate-200">
+            <img
+              src="/assets/aistudio/QRPrint_Scanning_Logo_46e4504f.png"
+              alt="QRPrint"
+              className="h-6 w-6 rounded-full bg-white object-cover"
+            />
+            <span>Powered by QRPrint</span>
+          </span>
+          <span className="text-slate-500">Encrypted uploads · Auto-expiry purge · Multi-tenant</span>
         </div>
       </div>
     </footer>

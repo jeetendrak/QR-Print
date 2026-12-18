@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ArrowRight, Lock, MapPin, QrCode, ShieldCheck, Store, User } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { BrandBadge } from '../BrandLogo';
 import { navigateTo } from '../../lib/router';
 
 export function LoginPage() {
@@ -32,9 +33,12 @@ export function LoginPage() {
     <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 items-start">
         <div className="lg:col-span-6 space-y-5">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
-            <Lock className="h-4 w-4" />
-            <span>Secure Portal Access</span>
+          <div className="flex items-center gap-3">
+            <BrandBadge size={52} className="ring-2 ring-emerald-100" />
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700">
+              <Lock className="h-4 w-4" />
+              <span>Secure Portal Access</span>
+            </div>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900">
             Sign in to QRPrint

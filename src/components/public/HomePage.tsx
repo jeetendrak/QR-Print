@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { navigateTo } from '../../lib/router';
 import { formatInr } from '../../lib/pricing';
+import { QRPRINT_BADGE_LOGO } from '../BrandLogo';
 import heroShopImg from '../../assets/images/qrprint_hero_shop_1797614859550.jpg';
 import filesChaosImg from '../../assets/images/qrprint_files_chaos_1797614860237.jpg';
 import stressedOperatorImg from '../../assets/images/qrprint_stressed_operator_1797614861375.jpg';
@@ -71,13 +72,18 @@ function StudioVisual({
   }
 
   return (
-    <div className={`overflow-hidden rounded-3xl bg-[#EAF5F1] shadow-[0_20px_50px_-24px_rgba(4,120,87,0.22)] ${aspectClass}`}>
+    <div className={`relative overflow-hidden rounded-3xl bg-[#EAF5F1] shadow-[0_20px_50px_-24px_rgba(4,120,87,0.22)] ${aspectClass}`}>
       <img
         src={src}
         alt={alt}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className="h-full w-full object-cover"
+      />
+      <img
+        src={QRPRINT_BADGE_LOGO}
+        alt="QRPrint"
+        className="pointer-events-none select-none absolute bottom-3 right-3 h-11 w-11 sm:h-12 sm:w-12 rounded-full bg-white p-0.5 shadow-md ring-1 ring-emerald-200/80 object-cover"
       />
     </div>
   );

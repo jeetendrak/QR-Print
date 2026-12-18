@@ -38,6 +38,7 @@ import {
   type PrintItemConfig,
 } from '../../lib/pricing';
 import { downloadOrderReceiptPdf, generateQrPngDataUrl } from '../../lib/qrExport';
+import { BrandBadge } from '../BrandLogo';
 import { navigateTo } from '../../lib/router';
 import type {
   ColorMode,
@@ -785,8 +786,9 @@ export function ShopQrUploadPage({ slug }: { slug: string }) {
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold text-emerald-700">
-            <span className="inline-flex items-center gap-1">
-              <QrCode className="h-3.5 w-3.5" /> Verified QRPrint Counter
+            <span className="inline-flex items-center gap-1.5">
+              <BrandBadge size={20} />
+              Verified QRPrint Counter
             </span>
             <span>·</span>
             <span>{shop.isOpen === false ? 'Currently Closed (Pre-Queue)' : 'Open Now'}</span>
