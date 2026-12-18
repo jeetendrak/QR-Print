@@ -191,22 +191,32 @@ export function RegisterShopPage() {
     let currentPath = `shops/${shopId}`;
 
     try {
-      // Read live platform approval setting so non-admin creates always match Firestore rules.
-      let requireApproval = platformSettings.requireShopApproval;
+      // Read live platform approval setting.
+      // Fail safely: non-admin registrations remain PENDING unless
+      // Firestore explicitly confirms that approval is disabled.
+      let requireApproval = true;
       let defaultExpiryMinutes = platformSettings.defaultFileExpiryMinutes || 60;
+
       try {
         const liveSettingsSnap = await getDoc(doc(db, 'platformSettings', 'global'));
+
         if (liveSettingsSnap.exists()) {
           const data = liveSettingsSnap.data();
+
           if (typeof data.requireShopApproval === 'boolean') {
             requireApproval = data.requireShopApproval;
           }
+
           if (typeof data.defaultFileExpiryMinutes === 'number') {
             defaultExpiryMinutes = data.defaultFileExpiryMinutes;
           }
         }
-      } catch {
-        // If global settings cannot be read, default non-admin creation to PENDING? Keep cached value so rules match.
+      } catch (error) {
+        // Keep approval enabled when live settings cannot be verified.
+        console.warn(
+          'Could not read live shop approval settings. Using safe PENDING approval.',
+          error
+        );
       }
 
       const approvalStatus = requireApproval && !isAdmin ? 'PENDING' : 'APPROVED';
